@@ -385,6 +385,7 @@ body{background:var(--bg)}
 .stats .stat b{font-size:20px}.stats .stat span{font-size:11px;line-height:1.2;display:block}
 .stats .stat.bad b{color:var(--r)}
 .wsa{padding-bottom:8px}
+.anfr{border:2px solid #F2B705}.anf{padding:10px 0;border-top:1px solid var(--line2)}.anf .anfk{display:flex;flex-direction:column}.anf .anfk b{font-size:15px}.anf .anfk span{font-size:12.5px}.anf .anfh{margin:6px 0;font-size:14px;background:#FFF8E1;border-radius:10px;padding:8px 10px}.anf .anfl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.anf .anfl .chip{cursor:pointer;border:0}.anf .anfb{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .sect{margin:18px 2px 6px}
 .search{background:#fff;border:1px solid rgba(18,77,36,.12)}
 .row{min-height:52px;padding:10px 14px}
@@ -2177,7 +2178,7 @@ function vKunden(v) {
   const draw = () => {
     drawStats(); rc(kundenKopf, h("span", { class: "s3d-ic" }, ic("users", "s")), h("h4", null, "Kunden"), h("span", { class: "mut" }, S.kunden.length + (S.kunden.length === 1 ? " Kunde" : " Kunden")));
     const q = S.q.toLowerCase();
-    rc(dash, wasStehtAn()); rc(chipBox, S.kunden.length ? h("div", { class: "chips stf" }, [["", "Alle"], ...STATUS].map(([v, l]) => { const n = v ? S.kunden.filter(k => statusOf(k) === v).length : S.kunden.length; if (v && !n) return null;
+    rc(dash, partnerAnfragen(), wasStehtAn()); rc(chipBox, S.kunden.length ? h("div", { class: "chips stf" }, [["", "Alle"], ...STATUS].map(([v, l]) => { const n = v ? S.kunden.filter(k => statusOf(k) === v).length : S.kunden.length; if (v && !n) return null;
       return h("button", { class: "chip" + ((S.stF || "") === v ? " ok" : " gray"), onclick: () => { S.stF = v; draw(); } }, l + " " + n); })) : null);
     const ks = S.kunden.filter(k => (!S.stF || statusOf(k) === S.stF) && (!q || [kName(k), k.ort, k.strasse, k.objOrt, k.firma].join(" ").toLowerCase().includes(q))).sort((a, b) => (b.updated || 0) - (a.updated || 0));
     if (S.loading) { rc(list, h("div", { class: "card empty" }, h("p", { style: "margin:0" }, "Kunden werden geladen …"))); return; }
@@ -3169,6 +3170,18 @@ function quickActions(k) {
   return h("div", { class: "qas" }, tel ? a("tel:" + tel, "phone", "Anrufen") : null, k.email ? b(() => mailSheet({ to: k.email, betreff: "Ihre Energieberatung" + (objAdr(k) ? " – " + objAdr(k) : ""), text: mailAnrede(k) + "\n\n\n" + signatur() }), "mail", "E-Mail") : null, tel ? a("https://wa.me/" + wa, "chat", "WhatsApp") : null,
     objAdr(k) ? a("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(objAdr(k)), "pin", "Route") : null,
     S.sample ? b(() => kiSheet(k.id), "ki", "KI-Assistent") : null, b(() => termSheet(k), "cal", "Termin"), b(() => unterlagenSheet(k), "clip", "Unterlagen anfordern"), b(() => antragsSheet(k), "list", "Antragsdaten"), b(() => smEinladenSheet(k), "users", "Kunde einladen"), b(() => smSendenSheet(k), "upload", "Daten senden"), b(() => sqStart(k), "file", "Software-Datenupload"));
+}
+/* ===== Neue Anfragen von Partnern (aus EESOnline / Heizungsbauer) ===== */
+function partnerAnfragen() {
+  const L = S.kunden.flatMap(k => (k.anfragen || []).filter(a => !a.uebernommen).map(a => ({ k, a }))).sort((x, y) => String(y.a.am || "").localeCompare(String(x.a.am || "")));
+  if (!L.length) return null;
+  const setA = async (k, id, fn) => { const kk = clone(k), a = (kk.anfragen || []).find(x => x.id === id); if (!a) return; fn(a, kk); await Store.saveKunde(kk); render(); };
+  return h("section", { class: "card fsec wsa anfr" }, h("div", { class: "akh" }, h("h4", null, "Neue Anfragen von Partnern"), h("span", { class: "chip warn" }, L.length + " offen")),
+    L.map(({ k, a }) => h("div", { class: "anf" },
+      h("div", { class: "anfk" }, h("b", null, kName(k)), h("span", { class: "mut" }, [a.von, a.am ? datDE(a.am) : "", a.nr ? "Auftrag " + a.nr : ""].filter(Boolean).join(" · "))),
+      a.hinweis ? h("p", { class: "anfh" }, "Hinweis: " + a.hinweis) : null,
+      h("div", { class: "anfl" }, (a.leistungen || []).map(l => { const ok = (a.erledigt || []).includes(l); return h("button", { class: "chip " + (ok ? "ok" : "gray"), title: ok ? "als offen markieren" : "als erledigt abhaken", onclick: () => setA(k, a.id, x => { const e = x.erledigt || []; x.erledigt = ok ? e.filter(y => y !== l) : [...e, l]; }) }, (ok ? "✓ " : "☐ ") + l); })),
+      h("div", { class: "anfb" }, h("button", { class: "btn sec", onclick: () => go("kunde", { id: k.id }) }, "Kunde öffnen"), h("button", { class: "btn", onclick: () => setA(k, a.id, (x, kk) => { x.uebernommen = Date.now(); ((kk.akte && kk.akte.fristen) || []).forEach(f => { if (!f.ok && String(f.t || "").startsWith("ANFRAGE von " + (x.von || ""))) f.ok = true; }); }) }, ic("check"), "Übernommen")))));
 }
 function wasStehtAn() {
   const fs = alleFristen().filter(x => x.f.datum && tageBis(x.f.datum) <= 30).slice(0, 8), ohne = alleFristen().filter(x => !x.f.datum).length;
