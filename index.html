@@ -1394,7 +1394,7 @@ function fillText(t, d) {
   const v = { u: d.u_ist ? nf(num(d.u_ist), 2) : "___", material: d.material || d.produkt || "Dämmstoff", staerke: d.staerke || "___", wlg: d.wlg || "WLS ___", firma: d.firma || "", datum: datDE(d.datum) || "___", jaz: d.jaz ? nf(num(d.jaz), 2) : "___", art: d.art || "Wärmeerzeuger" };
   return t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "").replace(/\s+([,.)])/g, "$1").replace(/\(\s*,\s*/g, "(").replace(/\s{2,}/g, " ").trim();
 }
-const textGruppen = (typ, d) => typ === "heizung" ? [["Heizungsabnahme", "heiz"]] : [["Allgemein", "allg"], ...(d.massnahme && TEXTE[d.massnahme] ? [[btName(d.massnahme), d.massnahme]] : [])];
+let textGruppen = (typ, d) => typ === "heizung" ? [["Heizungsabnahme", "heiz"]] : [["Allgemein", "allg"], ...(d.massnahme && TEXTE[d.massnahme] ? [[btName(d.massnahme), d.massnahme]] : [])];
 function gewaehlteTexte(typ, d) { const sel = d.txt || []; const out = []; for (const [, g] of textGruppen(typ, d)) TEXTE[g].forEach((t, i) => { if (sel.includes(g + ":" + i)) out.push(fillText(t, d)); }); if (d.txt_eigen) out.push(d.txt_eigen); return out; }
 const isWP = a => /pumpe/i.test(a || "");
 const fossil = a => /gas|öl|kohle|nachtspeicher|einzelöfen/i.test(a || "");
@@ -2187,14 +2187,14 @@ function vKunden(v) {
     rc(list, h("div", { class: "card list" }, ks.map(k => h("button", { class: "row", style: typeof kalZustStil === "function" ? kalZustStil(k) : null, onclick: () => go("kunde", { id: k.id }) },
       h("div", { class: "av" }, initials(k)),
       h("div", { class: "rt" }, h("b", null, kName(k)), h("span", null, objAdr(k) || "Keine Adresse"),
-        h("div", { class: "chips", style: "margin-top:5px" }, h("span", { class: "chip st" }, statusName(statusOf(k))), k.typ ? h("span", { class: "chip" }, gebName(k.typ)) : null, k.baujahr ? h("span", { class: "chip gray" }, "Bj. " + k.baujahr) : null,
+        h("div", { class: "chips", style: "margin-top:5px" }, h("span", { class: "chip st" }, statusName(statusOf(k))), k.typ ? h("span", { class: "chip" }, (typeof gebName === "function" ? gebName(k.typ) : k.typ)) : null, k.baujahr ? h("span", { class: "chip gray" }, "Bj. " + k.baujahr) : null,
           k.stat && k.stat.vollmacht ? h("span", { class: "chip ok" }, "Vollmacht") : h("span", { class: "chip warn" }, "Vollmacht fehlt"),
           k.stat && k.stat.n ? h("span", { class: "chip gray" }, k.stat.n + " Protokolle") : null, k.beispiel ? h("span", { class: "chip gray" }, "Beispiel") : null)),
       ic("chev", "chev")))));
   };
   ap(v, navBar("Kunden", { actions: [S.sample ? h("button", { onclick: () => kiSheet(), "aria-label": "KI-Assistent", title: "KI-Assistent" }, ic("ki")) : null, h("button", { onclick: tourMenue, "aria-label": "Hilfe & Tutorials", title: "Hilfe & Tutorials" }, ic("info")), h("button", { onclick: () => go("kundeEdit", {}), "aria-label": "Kunde anlegen" }, ic("plus"))] }),
     h("div", { class: "hero home" }, h("div", { class: "hlogo" }, logo(), h("small", { class: "hname" }, "Mitarbeiter: " + (typeof ichName === "function" ? ichName() : S.profil.name))), h("div", { class: "ht" }, h("h2", null, "EEBerater"), h("p", null, [S.profil.logo || firmTeile()[1] ? null : S.profil.firma, (typeof ichNr === "function" ? ichNr() : S.profil.eeeNr) ? "Berater-Nr. " + (typeof ichNr === "function" ? ichNr() : S.profil.eeeNr) : "Energieeffizienz-Experte"].filter(Boolean).join(" · ")))),
-    modeBanner(), tourHinweis(), S.sample ? h("button", { type: "button", class: "kibar", onclick: () => kiSheet() }, ic("ki"), h("span", null, "KI-Assistent: Kunde anlegen, Termin eintragen, Beleg oder Typenschild fotografieren …")) : null, statBox, dash, h("section", { class: "card fsec s3d kunden3d", id: "start-kunden", style: "--sc:#1F7A3A" }, kundenKopf, chipBox,
+    modeBanner(), tourHinweis(), smEingangBox(), S.sample ? h("button", { type: "button", class: "kibar", onclick: () => kiSheet() }, ic("ki"), h("span", null, "KI-Assistent: Kunde anlegen, Termin eintragen, Beleg oder Typenschild fotografieren …")) : null, statBox, dash, h("section", { class: "card fsec s3d kunden3d", id: "start-kunden", style: "--sc:#1F7A3A" }, kundenKopf, chipBox,
     h("label", { class: "search" }, ic("search", "s"), h("input", { placeholder: "Kunden suchen", value: S.q, "aria-label": "Kunden suchen", oninput: e => { S.q = e.target.value; draw(); } })),
     list),
     h("div", { class: "spacer" }), h("button", { class: "btn wide", onclick: () => go("kundeEdit", {}) }, ic("plus"), "Neuer Kunde"),
@@ -2247,11 +2247,11 @@ function vKunde(v, p) {
   let katF = "";
   const neu = (typ, extra = {}) => { const T = TYPEN[typ]; const vg = { id: uid(), typ, status: "offen", d: T.calc ? CALC[typ].init(k) : T.init(k), fotos: {}, sig: {}, created: Date.now(), ...extra }; go(typ in CALC ? "calc" : "vorgang", { kid: k.id, v: vg, neu: 1 }); };
   const tiles = [["vollmacht", "Auftrag & DSGVO", "interne Vollmacht"], ["isfp", "iSFP-Aufnahme", "Vor-Ort-Termin"], ["ea_b", "Bedarfsausweis", "Datenaufnahme + Hüllflächen"], ["ea_v", "Verbrauchsausweis", "3 Abrechnungsperioden"], ["em", "Abnahme Maßnahme", "BEG EM"], ["heizung", "Heizungsabnahme", "KfW 458 / 522"], ["antrag", "Antrag & Abschluss", "BEG EM / KfW 458"], ["check", "Checkliste", "mit Fotos"],
-    [nwg ? "nwg" : "foerder", "Förderrechner", nwg ? "Nichtwohngebäude" : "Wohngebäude"], ["wp", "Wärmepumpen-Check", "Eignung + Kosten"], ["wpj", "WP-Förderung JAZ", "COP, JAZ, Schall, Zuschuss"], ["uwert", "U-Wert-Rechner", "Schichtaufbau"], ["kosten", "Sanierungskosten", "Richtwerte"], ["lk", "Lüftungskonzept", "DIN 1946-6"], ["wbk", "Wärmebrückenkonzept", "DIN 4108 Bbl. 2"], ["heizlast", "Heizlast", "raumweise, DIN EN 12831"], ["hk", "Heizkörper-Check", "WP-tauglich? Abgleich"], ["geg", "Pflichten-Check", "GModG"], ["co2", "CO₂-Kosten", "Vermieter / Mieter"], ["honorar", "Angebot / Rechnung", "Beratungshonorar"]];
+    [nwg ? "nwg" : "foerder", "Förderrechner", nwg ? "Nichtwohngebäude" : "Wohngebäude"], ["wp", "Wärmepumpen-Check", "Eignung + Kosten"], ["wpj", "WP-Förderung JAZ", "COP, JAZ, Schall, Zuschuss"], ["uwert", "U-Wert-Rechner", "Schichtaufbau"], ["kosten", "Sanierungskosten", "Richtwerte"], ["lk", "Lüftungskonzept", "DIN 1946-6"], ["wbk", "Wärmebrückenkonzept", "DIN 4108 Bbl. 2"], ["heizlast", "Heizlast", "raumweise, DIN EN 12831"], ["hk", "Heizkörper-Check", "WP-tauglich? Abgleich"], ["thermo", "Thermografie", "Bericht mit Wärmebildern"], ["geg", "Pflichten-Check", "GModG"], ["co2", "CO₂-Kosten", "Vermieter / Mieter"], ["honorar", "Angebot / Rechnung", "Beratungshonorar"]];
   const drawV = () => {
     const vs = S.vorg.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
     const hatVoll = vs.some(x => x.typ === "vollmacht" && x.sig && x.sig.kunde) || S.dateien.some(d => d.kat === VOLL_KAT);
-    rc(heroChips, k.typ ? h("span", { class: "chip" }, gebName(k.typ)) : null, k.baujahr ? h("span", { class: "chip" }, "Bj. " + k.baujahr) : null, k.flaeche && !nwg ? h("span", { class: "chip" }, nf(num(k.flaeche)) + " m²") : null, nwg && k.ngf ? h("span", { class: "chip" }, nf(num(k.ngf)) + " m² NGF") : null,
+    rc(heroChips, k.typ ? h("span", { class: "chip" }, (typeof gebName === "function" ? gebName(k.typ) : k.typ)) : null, k.baujahr ? h("span", { class: "chip" }, "Bj. " + k.baujahr) : null, k.flaeche && !nwg ? h("span", { class: "chip" }, nf(num(k.flaeche)) + " m²") : null, nwg && k.ngf ? h("span", { class: "chip" }, nf(num(k.ngf)) + " m² NGF") : null,
       hatVoll ? h("span", { class: "chip ok" }, "Vollmacht unterschrieben") : h("span", { class: "chip warn" }, "Vollmacht fehlt"));
     // Status am Kunden für die Liste merken (nur bei Änderung schreiben)
     const stat = { vollmacht: hatVoll, n: vs.length };
@@ -2534,7 +2534,7 @@ function wbkView(x, change, k) {
   box.append(h("section", { class: "card fsec", style: "padding-top:12px" },
     h("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap" }, h("div", { class: "av" }, ic("house")),
       h("div", { style: "flex:1;min-width:200px" }, h("b", null, "Gebäudedaten"),
-        h("div", { class: "mut" }, g ? (k ? kName(k) + " · " : d.massVon ? d.massVon + " · " : "") + (k && k.typ ? gebName(k.typ) + " · " : "") + (k && k.baujahr ? "Bj. " + k.baujahr + " · " : "") + nf(num(d.g_l), 1) + " × " + nf(num(d.g_b), 1) + " m · " + (num(d.g_gs) || 2) + " Geschosse · ca. " + g.nFen + " Fenster · Hüllfläche ca. " + (d.A_huelle || "–") + " m²"
+        h("div", { class: "mut" }, g ? (k ? kName(k) + " · " : d.massVon ? d.massVon + " · " : "") + (k && k.typ ? (typeof gebName === "function" ? gebName(k.typ) : k.typ) + " · " : "") + (k && k.baujahr ? "Bj. " + k.baujahr + " · " : "") + nf(num(d.g_l), 1) + " × " + nf(num(d.g_b), 1) + " m · " + (num(d.g_gs) || 2) + " Geschosse · ca. " + g.nFen + " Fenster · Hüllfläche ca. " + (d.A_huelle || "–") + " m²"
           : "Keine Gebäudemaße – Längen selbst eintragen oder von einem Kunden übernehmen.")),
       k ? h("button", { class: "btn sec", onclick: () => neuLaengen(k) }, ic("house"), "Längen neu übernehmen") : h("button", { class: "btn sec", onclick: () => pickKunde(neuLaengen) }, ic("users"), "Daten von Kunde"))));
   box.append(formView([{ t: "Projekt", f: [F.combo("massn", "Geplante Maßnahme", ["Fassadendämmung (WDVS)", "Fenstertausch", "Dachsanierung", "Dämmung oberste Geschossdecke", "Kellerdeckendämmung", "Komplettsanierung / Effizienzhaus", "Neubau"]), F.d("datum", "Datum"), F.n("A_huelle", "Wärmeübertragende Hüllfläche A", "m²")] }], d, { onChange: change }));
@@ -2803,7 +2803,7 @@ function pdfUWert(f, val, d) {
 async function pdfVorgang(k, x, zeigen) {
   toast("PDF wird erstellt …");
   const T = TYPEN[x.typ]; const P = pdfStart(x.titel || T.name, T.name !== (x.titel || T.name) ? T.name : "", { art: x.typ === "vollmacht" ? "Vollmacht" : T.calc ? "Berechnung" : "Protokoll", meta: [["Auftraggeber", (k.anrede && k.anrede !== "Firma" ? k.anrede + " " : "") + kName(k)], ["Objekt", objAdr(k)], ["Datum", datDE((x.d && x.d.datum) || lokalTag(x.created))], ["Status", x.status === "fertig" ? "abgeschlossen" : "in Bearbeitung"]] }); if (!P) return;
-  P.sectL("Gebäude und Kontakt"); if (kAdr(k) !== objAdr(k)) P.kv("Anschrift Auftraggeber", kAdr(k)); P.kv("Gebäude", [gebName(k.typ), k.baujahr && "Baujahr " + k.baujahr, k.flaeche && k.flaeche + " m² Wohnfläche", k.we && k.we + " WE", k.ngf && k.ngf + " m² NGF"].filter(Boolean).join(", ")); P.kv("Telefon / E-Mail", [k.tel, k.email].filter(Boolean).join(" · "));
+  P.sectL("Gebäude und Kontakt"); if (kAdr(k) !== objAdr(k)) P.kv("Anschrift Auftraggeber", kAdr(k)); P.kv("Gebäude", [(typeof gebName === "function" ? gebName(k.typ) : k.typ), k.baujahr && "Baujahr " + k.baujahr, k.flaeche && k.flaeche + " m² Wohnfläche", k.we && k.we + " WE", k.ngf && k.ngf + " m² NGF"].filter(Boolean).join(", ")); P.kv("Telefon / E-Mail", [k.tel, k.email].filter(Boolean).join(" · "));
   if (x.typ === "vollmacht") { P.sect("Vollmacht"); P.para(`Hiermit bevollmächtige ich ${S.profil.name}, ${S.profil.firma}${S.profil.eeeNr ? " (Energieeffizienz-Expertenliste Nr. " + S.profil.eeeNr + ")" : ""}, in meinem Namen für das oben genannte Objekt tätig zu werden. Die Vollmacht umfasst:`); }
   for (const sec of T.sec) {
     if (x.typ !== "vollmacht") P.sectL(sec.t); else if (sec.k !== "umfang") P.sectL(sec.t); else P.pend = null;
@@ -3201,7 +3201,7 @@ function antragsGruppen(k) {
   const p = S.profil, g = [], nutz = { selbst: "selbst bewohnt", vermietet: "vermietet", weg: "WEG", gewerbe: "gewerblich" };
   g.push(["Antragsteller / Eigentümer", [["Anrede", k.anrede], ["Vorname", k.vorname], ["Nachname", k.nachname], ["Firma / WEG", k.firma], ["Straße und Hausnummer", k.strasse], ["PLZ", k.plz], ["Ort", k.ort], ["Telefon", k.tel], ["E-Mail", k.email]]]);
   const o = k.objGleich !== false ? [k.strasse, k.plz, k.ort] : [k.objStrasse, k.objPlz, k.objOrt];
-  g.push(["Investitionsobjekt", [["Straße und Hausnummer", o[0]], ["PLZ", o[1]], ["Ort", o[2]], ["Gebäudeart", gebName(k.typ)], ["Baujahr", k.baujahr], ["Wohnfläche (m²)", k.flaeche], ["Wohneinheiten", k.we], ["Nettogrundfläche (m²)", k.ngf], ["Nutzung", nutz[k.nutzung] || k.nutzung]]]);
+  g.push(["Investitionsobjekt", [["Straße und Hausnummer", o[0]], ["PLZ", o[1]], ["Ort", o[2]], ["Gebäudeart", (typeof gebName === "function" ? gebName(k.typ) : k.typ)], ["Baujahr", k.baujahr], ["Wohnfläche (m²)", k.flaeche], ["Wohneinheiten", k.we], ["Nettogrundfläche (m²)", k.ngf], ["Nutzung", nutz[k.nutzung] || k.nutzung]]]);
   g.push(["Energieeffizienz-Experte", [["Name", p.name], ["Firma", p.firma], ["Anschrift", [p.strasse, [p.plz, p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")], ["Expertenlisten-Nr.", p.eeeNr], ["Telefon", p.tel], ["E-Mail", p.email]]]);
   for (const v of letzte("em")) { const d = v.d || {}; g.push([v.titel || "Einzelmaßnahme", [["Bauteil", btName(d.massnahme)], ["Himmelsrichtung", d.bt_ori], ["Fläche (m²)", d.flaeche], ["U-Wert vorher", d.u_alt], ["U-Wert nachher", d.u_ist || d.u_plan], ["Dämmstoff", d.material], ["Produkt", d.produkt], ["Wärmeleitfähigkeit", d.wlg], ["Dämmstärke (cm)", d.staerke], ["Fachunternehmen", d.firma], ["Ausführungszeitraum", d.zeitraum], ["BAFA-Vorgangsnummer", d.bafa]]]); }
   for (const v of letzte("heizung").slice(0, 1)) { const d = v.d || {}; g.push(["Heizungstausch", [["Neue Heizung", d.art], ["Hersteller", d.h], ["Modell", d.m], ["Seriennummer", d.sn], ["Heizleistung (kW)", d.kw], ["Kältemittel", d.km], ["JAZ (VDI 4650)", d.jaz], ["SCOP", d.scop], ["ETAs (%)", d.etas], ["Schallleistung (dB(A))", d.schall], ["Heizlast (kW)", d.heizlast], ["Vorlauftemperatur (°C)", d.vl], ["Ersetzte Heizung", d.alt], ["Baujahr ersetzte Heizung", d.alt_bj], ["Inbetriebnahme", d.ibn ? datDE(d.ibn) : ""], ["Fachunternehmen", d.firma], ["KfW-Antragsnummer", d.kfw]]]); }
@@ -4981,11 +4981,59 @@ async function smUebernehmen(j, st) {
   if (fehl) toast(fehl + " Dateien konnten nicht übernommen werden.");
   return { kid: k.id, neu, fehl };
 }
+
+/* ===== Direkter Austausch mit der Sanierungsmappe über den Server (statt Datei per E-Mail/WhatsApp) ===== */
+const SM_POST = { vb: null, vbT: 0, eingang: [], eT: 0 };
+const smOnline = () => !!(window.EEB_CLOUD && EEB_CLOUD.angemeldet() && EEB_CLOUD.smEingang);
+const smKundeZuCode = code => code && S.kunden.find(k => k.akte && k.akte.smCode === code);
+async function smVerbindungFuer(k) {
+  const code = k && k.akte && k.akte.smCode; if (!smOnline() || !code) return null;
+  if (!SM_POST.vb || Date.now() - SM_POST.vbT > 60000) { try { SM_POST.vb = await EEB_CLOUD.smVerbindungen(); SM_POST.vbT = Date.now(); } catch (e) { return null; } }
+  return SM_POST.vb.find(v => v.code === code) || null;
+}
+async function smEingangLaden(zwingen) {
+  if (!smOnline()) return [];
+  if (!zwingen && Date.now() - SM_POST.eT < 30000) return SM_POST.eingang;
+  try { SM_POST.eingang = await EEB_CLOUD.smEingang(); SM_POST.eT = Date.now(); } catch (e) { console.warn(e); }
+  return SM_POST.eingang;
+}
+/** Kasten auf der Startseite: Pakete, die Kunden direkt aus ihrer Sanierungsmappe geschickt haben */
+function smEingangBox() {
+  const box = h("div");
+  const fill = list => rc(box, list && list.length ? h("section", { class: "card fsec s3d", style: "--sc:#178038" },
+    h("div", { class: "akh" }, h("span", { class: "s3d-ic" }, ic("download", "s")), h("h4", null, "Neu aus der Sanierungsmappe"), h("span", { class: "mut" }, list.length + (list.length === 1 ? " Paket" : " Pakete"))),
+    h("div", { class: "list" }, list.map(p => { const k = smKundeZuCode(p.code);
+      return h("button", { class: "row", onclick: () => smPostUebernehmen(p) }, h("div", { class: "av" }, k ? initials(k) : ic("users", "s")),
+        h("div", { class: "rt" }, h("b", null, k ? kName(k) : (p.absender || "Neuer Kunde")), h("span", null, datDE(String(p.erstellt).slice(0, 10)) + " · " + (p.titel || "Datenpaket"))),
+        h("span", { class: "chip ok" }, "Übernehmen")); }))) : null);
+  fill(SM_POST.eingang); smEingangLaden().then(fill);
+  return box;
+}
+setInterval(async () => { if (!smOnline() || document.visibilityState !== "visible") return; const n = SM_POST.eingang.length; await smEingangLaden(true);
+  if (SM_POST.eingang.length !== n && S.route && S.route.v === "kunden" && !document.querySelector(".scrim")) render(); }, 60000);
+async function smPostUebernehmen(p) {
+  toast("Paket wird geladen …"); let j;
+  try { j = await EEB_CLOUD.smPostLaden(p.id); } catch (e) { toast("Das Paket konnte nicht geladen werden: " + e.message); return; }
+  if (!j || j.app !== "Sanierungsmappe" || !j.daten || !j.daten.haus) { toast("Das Paket ist nicht lesbar."); return; }
+  const abs = smAbs(j.daten.haus), alt = smKundeZuCode(p.code) || S.kunden.find(k => k.sm && k.sm.abs === abs);
+  const r = await smUebernehmen(j, { ziel: alt ? alt.id : "neu", leer: true, abs });
+  await akteAendern(r.kid, a => { if (!a.smCode) a.smCode = p.code; (a.verlaufSm ||= []).unshift({ datum: heute(), text: "Datenpaket direkt aus der Sanierungsmappe erhalten" + (j.nachricht ? ": „" + String(j.nachricht).slice(0, 400) + "“" : "") }); });
+  try { await EEB_CLOUD.smPostErledigt(p.id); } catch (e) { console.warn(e); }
+  SM_POST.eingang = SM_POST.eingang.filter(x => x.id !== p.id);
+  smErgebnis([[j.daten.haus.eigentuemer || p.absender || "Kunde", alt ? "ergänzt" : "neu angelegt", r]]);
+  if (j.nachricht) setTimeout(() => sheet("Nachricht von " + (j.daten.haus.eigentuemer || "Ihrem Kunden"), h("p", { style: "white-space:pre-wrap;margin:0" }, String(j.nachricht)), [{ t: "OK", fn: () => {} }]), 500);
+}
+/** Hinweis in der Kundenakte: Ist der Kunde direkt verbunden? */
+function smVerbStatus(k) {
+  const el = h("p", { class: "mut", style: "margin:4px 0 0;font-size:13.5px" });
+  smVerbindungFuer(k).then(v => { if (v) rc(el, ic("check", "s"), " Direkt verbunden" + (v.email ? " mit " + v.email : "") + " – Pakete gehen ohne E-Mail hin und her."); });
+  return el;
+}
 /** Karte in der Kundenakte */
 function smKarte(k) {
   const sm = k.sm;
   return h("section", { class: "card fsec smk" },
-    h("div", { class: "akh" }, h("h4", null, "Sanierungsmappe des Kunden"), sm ? h("span", { class: "mut" }, "erhalten am " + datDE(lokalTag(sm.erhalten))) : null),
+    h("div", { class: "akh" }, h("h4", null, "Sanierungsmappe des Kunden"), sm ? h("span", { class: "mut" }, "erhalten am " + datDE(lokalTag(sm.erhalten))) : null), smVerbStatus(k),
     sm ? h("div", { class: "kv", style: "margin:6px 0 4px" }, ...SM_HAUS_TXT.filter(([key]) => sm.haus && sm.haus[key]).flatMap(([key, l]) => [h("span", null, l), h("b", null, sm.haus[key])]),
       sm.schritte ? [h("span", null, "Sanierungsschritte"), h("b", null, String(sm.schritte))] : null, sm.rechnungen ? [h("span", null, "Rechnungen"), h("b", null, String(sm.rechnungen))] : null)
       : h("p", { class: "mut", style: "margin:4px 0" }, "Der Kunde kann in seiner App „Sanierungsmappe“ ein Datenpaket mit Hausdaten, Fotos, Unterlagen und Rechnungen erstellen und Ihnen per E-Mail oder WhatsApp schicken."),
@@ -5001,7 +5049,7 @@ async function smLetzteDaten() {
   try { const j = JSON.parse(await (await datBlob(d)).text()); return j && j.daten ? j.daten : null; } catch (e) { console.warn(e); return null; }
 }
 /* ===== Einladung zur Sanierungsmappe: Kundendaten + Energieberater-Daten und Logo als Datei, dazu der Link zur App ===== */
-const SM_APP_URL = "https://claude.ai/artifact/8HzeTsJWC2dvGyQwjAhk2K";
+const SM_APP_URL = "https://eeb-sanierungsmappe.netlify.app";
 const smAppLink = () => (S.profil && S.profil.smLink) || SM_APP_URL;
 function smBerater() { const p = S.profil || {}; return { anrede: p.anrede || "", name: p.name || "", firma: p.firma || "", strasse: p.strasse || "", plz: p.plz || "", ort: p.ort || "", tel: p.tel || "", email: p.email || "", web: p.web || "", eeeNr: p.eeeNr || "", logo: p.logo || null }; }
 function smEinladenSheet(k) {
@@ -5016,7 +5064,7 @@ function smEinladenSheet(k) {
 }
 function smEinladungFertig(k, name, blob, code) {
   const link = smAppLink(), tel = String(k.tel || "").replace(/[^\d+]/g, ""), wa = tel.replace(/^\+/, "").replace(/^00/, "").replace(/^0/, "49");
-  const text = mailAnrede(k) + "\n\nich lade Sie herzlich zu Ihrer digitalen Sanierungsmappe ein. Dort haben Sie alles rund um Ihr Haus an einem Ort: Gebäudedaten, Sanierungsschritte mit Fotos, Kosten, Förderung und Rechnungen – und Sie können mir Unterlagen direkt schicken.\n\nSo geht es:\n1. App öffnen: " + link + "\n2. „Einladung einlesen“ antippen und die angehängte Datei „" + name + "“ auswählen.\n\nIhre Gebäudedaten und meine Kontaktdaten sind dann schon eingetragen." + (code ? "\n\nDie Sanierungsmappe ist für Sie kostenlos. Ihr Freischaltcode: " + code + " – er wird beim Einlesen der Einladung automatisch eingetragen (bei Bedarf unter „Freischaltcode eingeben“)." : "") + "\n\n" + signatur();
+  const text = mailAnrede(k) + "\n\nich lade Sie herzlich zu Ihrer digitalen Sanierungsmappe ein. Dort haben Sie alles rund um Ihr Haus an einem Ort: Gebäudedaten, Sanierungsschritte mit Fotos, Kosten, Förderung und Rechnungen – und Sie können mir Unterlagen direkt schicken.\n\nSo geht es:\n1. Sanierungsmappe öffnen: " + link + " (auf dem iPhone in Safari über „Teilen“ → „Zum Home-Bildschirm“ als App ablegen)\n2. Mit Ihrer E-Mail-Adresse ein Konto erstellen.\n3. „Einladungsdatei einlesen“ antippen und die angehängte Datei „" + name + "“ auswählen.\n\nIhre Gebäudedaten und meine Kontaktdaten sind dann schon eingetragen. Über Ihr Konto können Sie mir Unterlagen direkt aus der App schicken, und ich schicke Ihnen Ihren Sanierungsfahrplan direkt dorthin." + (code ? "\n\nDie Sanierungsmappe ist für Sie kostenlos. Ihr Freischaltcode: " + code + " – er wird beim Einlesen der Einladung automatisch eingetragen (bei Bedarf unter „Freischaltcode eingeben“)." : "") + "\n\n" + signatur();
   const waText = mailAnrede(k) + ", hier ist Ihre Einladung zur digitalen Sanierungsmappe: " + link + " – Die Einladungsdatei schicke ich Ihnen gleich hinterher. In der App auf „Einladung einlesen“ tippen und die Datei auswählen." + (code ? " Die App ist für Sie kostenlos, Freischaltcode: " + code : "");
   const kopie = async () => { try { await navigator.clipboard.writeText(link); toast("Link kopiert"); } catch (e) { toast("Kopieren nicht möglich"); } };
   sheet("Einladung erstellt", h("div", null,
@@ -5083,10 +5131,17 @@ async function smSenden(k, st, pakete, mit, termine, art) {
     catch (e) { console.warn(e); toast("„" + f.name + "“ konnte nicht gelesen werden."); } }
   let smCodeNeu = null;
   if (ein && window.EEB_CLOUD && EEB_CLOUD.angemeldet()) { try { smCodeNeu = await EEB_CLOUD.smCode(kName(k)); await akteAendern(k.id, a => { a.smCode = smCodeNeu; }); } catch (e) { console.warn(e); toast(e.message || "Freischaltcode konnte nicht erstellt werden"); } }
-  const paket = { app: "Sanierungsmappe", version: 1, art: ein ? "einladung" : "antwort", freischaltcode: smCodeNeu || undefined, erstellt: new Date().toISOString(), von: { name: p.name, firma: p.firma, email: p.email, tel: p.tel }, berater: smBerater(), an: { name: kName(k) }, daten: d, dateien };
+  const paket = { app: "Sanierungsmappe", version: 1, art: ein ? "einladung" : "antwort", freischaltcode: smCodeNeu || undefined, erstellt: new Date().toISOString(), von: { name: p.name, firma: p.firma, email: p.email, tel: p.tel }, berater: smBerater(), an: { name: kName(k) }, nachricht: !ein && st.text && st.text.trim() ? st.text.trim() : undefined, daten: d, dateien };
   const blob = new Blob([JSON.stringify(paket)], { type: "application/json" }), mb = blob.size / 1048576;
   const name = ((ein ? "Einladung_Sanierungsmappe_" : "Sanierungsmappe_vom_Energieberater_") + (k.nachname || kName(k)) + "_" + heute()).replace(/[^\wäöüÄÖÜß.-]+/g, "_") + ".json";
-  if (!ein) await saveFile(name, blob);
+  if (!ein) { const vb = await smVerbindungFuer(k);
+    if (vb) { try { await EEB_CLOUD.smPostSenden(vb, JSON.stringify(paket), st.text && st.text.trim() ? st.text.trim() : (pk.length ? "Ihr Sanierungsfahrplan" + (n ? " und " + n + " Unterlagen" : "") : "Datenpaket von Ihrem Energieberater"));
+        await akteAendern(k.id, a => { (a.verlaufSm ||= []).unshift({ datum: heute(), text: "Paket direkt in die Sanierungsmappe gesendet (" + n + " Unterlagen, " + nf(Math.max(.1, mb), 1) + " MB)" }); });
+        sheet("Gesendet", h("p", { style: "margin:0" }, "Das Paket liegt jetzt direkt in der Sanierungsmappe von " + kName(k) + ". Beim nächsten Öffnen der App erscheint oben „Neu von Ihrem Energieberater“."),
+          [{ t: "Zusätzlich als Datei speichern", cls: "sec", fn: () => saveFile(name, blob) }, { t: "Fertig", fn: () => {} }]);
+        return; }
+      catch (e) { console.warn(e); toast("Direkt senden war nicht möglich (" + e.message + "). Das Paket wird als Datei gespeichert."); } }
+    await saveFile(name, blob); }
   await akteAendern(k.id, a => { (a.verlaufSm ||= []).unshift({ datum: heute(), text: ein ? "Einladung zur Sanierungsmappe erstellt" : "Paket an Kunden (" + n + " Unterlagen, " + nf(Math.max(.1, mb), 1) + " MB)" }); });
   if (ein) return smEinladungFertig(k, name, blob, smCodeNeu);
   const mail = mailAnrede(k) + "\n\nanbei erhalten Sie ein Datenpaket für Ihre App „Sanierungsmappe“" + (pk.length ? " mit Ihrem Sanierungsfahrplan" : "") + (n ? " und " + n + " Unterlagen" : "") + ".\n\nSo spielen Sie es ein: Datei auf dem Gerät speichern, in der Sanierungsmappe unter „Berater“ → „Datenpaket einspielen“ öffnen.\n\n" + signatur();
@@ -7707,6 +7762,463 @@ for (const t of ["foerder", "wpj"]) { const C = CALC[t]; if (!C) continue;
 }
 if (typeof HILFE !== "undefined") HILFE.zve_st = ["Zu versteuerndes Haushaltseinkommen (Mittel aus dem 2. und 3. Jahr vor Antragstellung, laut Steuerbescheid). Die KfW rechnet nur nach diesen Bereichen. Mit Kind unter 18 verschiebt sich jede Grenze um 10.000 € – dafür den Haken „Kind unter 18“ setzen.", "30.001 – 40.000 €"];
 (function () { const f0 = field; field = function (f, data, ch) { if (f && f.zveInfo) return h("div", { class: "info" }, zveErgebnis(data)); return f0(f, data, ch); }; })();
+
+/* ===== Thermografie-Bericht (Kundenakte → Rechner) =====
+   Messbedingungen nach DIN EN 13187, Messpunkte mit Wärmebild + Realbild, Bewertung und Befund je Messpunkt,
+   Textbausteine zum Antippen und „Text von Claude erstellen“: Claude formuliert aus Messpunkten und Bausteinen
+   einen ausführlichen Bericht (Zusammenfassung, Befunde, Empfehlungen). Ausführliches PDF (3–4 Seiten + Bilder), E-Mail. */
+ICONS.thermo = '<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/><path d="M17.5 6.5h3M17.5 10h2"/>';
+const TH_BAUTEILE = [["wand_n", "Außenwand Nord"], ["wand_o", "Außenwand Ost"], ["wand_s", "Außenwand Süd"], ["wand_w", "Außenwand West"], ["fenster", "Fenster / Fensteranschluss"],
+  ["rolllade", "Rollladenkasten"], ["tuer", "Haustür / Türanschluss"], ["dach", "Dach / Traufe / Ortgang"], ["ogd", "Oberste Geschossdecke"], ["decke", "Geschossdecke / Deckenauflager"],
+  ["sockel", "Sockel / Kellerdecke"], ["balkon", "Balkon / Loggia"], ["hkn", "Heizkörpernische"], ["ecke", "Raumecke / Außenwandecke (innen)"], ["leitung", "Leitungen / Installation"], ["sonst", "Sonstiges"]];
+const TH_BEW = [["ok", "unauffällig", "#16a34a"], ["gering", "gering", "#65a30d"], ["auff", "auffällig", "#d97706"], ["krit", "kritisch", "#dc2626"]];
+const TH_BEF = [["wb", "Wärmebrücke"], ["luft", "Luftundichtheit"], ["daemm", "Fehlende / schadhafte Dämmung"], ["feucht", "Feuchte / Tauwasser"], ["schimmel", "Schimmelgefahr"], ["leitung", "Leitungsverlauf"], ["ok", "Keine Auffälligkeit"]];
+const TH_KAMERAS = ["FLIR E8 Pro", "FLIR E54", "FLIR T540", "Testo 868", "Testo 883", "Testo 890", "InfiRay P2 Pro", "Hikmicro B20", "Hikmicro Pocket2", "Seek Thermal ShotPRO"];
+const thNum = v => { const n = num(v); return isFinite(n) && String(v ?? "").trim() !== "" ? n : null; };
+const thC = v => v == null ? "–" : nf(v, 1) + " °C";
+function thDT(d) { const a = thNum(d.t_a), i = thNum(d.t_i); return a != null && i != null ? i - a : null; }
+/** Temperaturfaktor fRsi = (θsi − θe) / (θi − θe); < 0,70 → Schimmelgefahr nach DIN 4108-2 */
+function thFRsi(d, p) { const a = thNum(d.t_a), i = thNum(d.t_i), s = thNum(p.tmin); if (p.seite !== "innen" || a == null || i == null || s == null || i - a < 5) return null; return (s - a) / (i - a); }
+function thEinschr(d) { const e = [], dt = thDT(d);
+  if (dt != null && dt < 15) e.push("Temperaturdifferenz nur " + nf(dt, 0) + " K (empfohlen mind. 15 K)");
+  if (d.wind === "stark") e.push("Wind"); if (d.himmel === "klar") e.push("klarer Himmel (Abstrahlung)"); if (d.nass === "regen") e.push("Niederschlag"); else if (d.nass === "feucht") e.push("feuchte Oberflächen");
+  if (d.sonne === "direkt") e.push("Sonneneinstrahlung vor der Messung"); if (d.heiz === "nein") e.push("Gebäude nicht durchgehend beheizt"); return e; }
+// Textbausteine
+TEXTE.th_allg = [
+  "Die thermografische Untersuchung wurde am {datum}{uhrtxt} durchgeführt. Die Außentemperatur betrug {t_a} °C, die Innentemperatur {t_i} °C – das entspricht einer Temperaturdifferenz von {dT} K.",
+  "Die Aufnahmen wurden nach DIN EN 13187 bei bedecktem Himmel, trockener Fassade, wenig Wind und ohne direkte Sonneneinstrahlung in den letzten zwölf Stunden erstellt. Die Messbedingungen waren damit gut geeignet.",
+  "Das Gebäude war vor der Messung mindestens 24 Stunden durchgehend beheizt, sodass sich ein stabiler Wärmestrom durch die Bauteile einstellen konnte.",
+  "Die Messbedingungen waren eingeschränkt ({einschr}). Die Ergebnisse sind deshalb vor allem qualitativ zu bewerten.",
+  "Die Thermografie bildet die Oberflächentemperaturen ab. Sie zeigt Schwachstellen der Gebäudehülle zuverlässig auf, ersetzt aber keine Bauteilöffnung, Feuchtemessung oder Luftdichtheitsmessung."];
+TEXTE.th_bef = [
+  "An der Gebäudehülle wurden keine wesentlichen thermischen Auffälligkeiten festgestellt. Die Bauteile zeigen ein weitgehend gleichmäßiges Temperaturbild.",
+  "Im Bereich der Geschossdecken und Deckenauflager zeichnen sich linienförmige Wärmebrücken ab. Hier wird Wärme über die Betonbauteile nach außen geleitet.",
+  "Die Rollladenkästen heben sich deutlich als warme Flächen ab. Sie sind offensichtlich nicht oder nur unzureichend gedämmt und verursachen erhöhte Wärmeverluste.",
+  "An den Fensteranschlüssen sind erhöhte Oberflächentemperaturen erkennbar. Das deutet auf ungedämmte oder undichte Anschlussfugen zwischen Fensterrahmen und Mauerwerk hin.",
+  "Die Heizkörpernischen sind als warme Flächen deutlich sichtbar. Die Außenwand ist dort dünner bzw. nicht gedämmt, sodass ein Teil der Heizwärme direkt nach außen verloren geht.",
+  "Im Sockelbereich und am Übergang zur Kellerdecke ist eine Wärmebrücke erkennbar.",
+  "Im Bereich von Dach, Traufe und Ortgang tritt Wärme aus. Das weist auf Fehlstellen in der Dämmung oder in der luftdichten Ebene hin.",
+  "Die Balkonplatten wirken als durchlaufende Wärmebrücke: Die auskragende Stahlbetonplatte leitet Wärme ungehindert nach außen.",
+  "Innenseitig wurden Bereiche mit deutlich niedrigeren Oberflächentemperaturen festgestellt. In diesen Bereichen besteht ein erhöhtes Risiko für Tauwasser und Schimmelbildung.",
+  "Die Aufnahmen zeigen typische Merkmale von Luftundichtheiten: Kalte Luft strömt an Fugen, Anschlüssen und Durchdringungen in das Gebäude.",
+  "Die Heizungs- bzw. Verteilleitungen zeichnen sich in der Wand deutlich ab. Die Leitungen sind nicht gedämmt und geben Wärme an die Außenwand ab."];
+TEXTE.th_empf = [
+  "Zur dauerhaften Verbesserung empfehlen wir eine Dämmung der Außenwand, z. B. als Wärmedämmverbundsystem. Damit werden die festgestellten Wärmebrücken weitgehend entschärft.",
+  "Die Rollladenkästen sollten gedämmt und luftdicht verschlossen werden. Das ist eine vergleichsweise günstige Maßnahme mit spürbarer Wirkung.",
+  "Die Fensteranschlüsse sollten nach den Regeln der RAL-Montage überarbeitet werden: innen luftdicht, in der Mitte gedämmt, außen schlagregendicht.",
+  "Wir empfehlen den Austausch der Fenster gegen Fenster mit Dreifach-Verglasung und gedämmtem Rahmen.",
+  "Die oberste Geschossdecke bzw. das Dach sollte gedämmt werden. Über das Dach geht bei ungedämmten Gebäuden besonders viel Wärme verloren.",
+  "Die Kellerdecke sollte von unten gedämmt werden. Die Maßnahme ist meist einfach umzusetzen und verbessert spürbar die Fußbodentemperatur im Erdgeschoss.",
+  "Zur Bestätigung und genauen Lokalisierung der Undichtigkeiten empfehlen wir eine Luftdichtheitsmessung (Blower-Door-Test) nach DIN EN ISO 9972.",
+  "Die Heizkörpernischen sollten gedämmt werden, z. B. mit einer Innendämmung aus Hochleistungsdämmstoff.",
+  "Die Ursache der kalten Oberflächen sollte durch eine Feuchtemessung geklärt werden. Bis dahin empfehlen wir regelmäßiges Stoßlüften und das Abrücken von Möbeln von den Außenwänden.",
+  "Die Heizungsleitungen sollten nach GEG gedämmt werden.",
+  "Wir empfehlen, die Maßnahmen in einem individuellen Sanierungsfahrplan (iSFP) zusammenzuführen. So lassen sich die Schritte sinnvoll aufeinander abstimmen, und für Maßnahmen an der Gebäudehülle gibt es einen zusätzlichen Förderbonus.",
+  "Für Dämm- und Fenstermaßnahmen ist eine Förderung über die Bundesförderung für effiziente Gebäude (BEG Einzelmaßnahmen, BAFA) möglich. Der Antrag muss vor Beginn der Arbeiten gestellt werden – wir unterstützen Sie gern dabei."];
+// Platzhalter für Thermografie-Texte
+(function () { const ft = fillText; fillText = function (t, d) {
+  if (d && /\{(uhrtxt|t_a|t_i|dT|einschr)\}/.test(t)) { const dt = thDT(d), e = thEinschr(d);
+    t = t.replace("{uhrtxt}", d.uhr ? " um " + d.uhr + " Uhr" : "").replace("{t_a}", thNum(d.t_a) != null ? nf(thNum(d.t_a), 1) : "___").replace("{t_i}", thNum(d.t_i) != null ? nf(thNum(d.t_i), 1) : "___")
+      .replace("{dT}", dt != null ? nf(dt, 0) : "___").replace("{einschr}", e.length ? e.join(", ") : "keine"); }
+  return ft(t, d); }; })();
+textGruppen = (function (tg) { return (typ, d) => typ === "thermo" ? [["Allgemein und Messbedingungen", "th_allg"], ["Befunde", "th_bef"], ["Empfehlungen", "th_empf"]] : tg(typ, d); })(textGruppen);
+
+TYPEN.thermo = { name: "Thermografie-Bericht", kurz: "Thermografie", icon: "thermo", farbe: "#B8325A", sigs: ["berater"],
+  init: k => ({ g_typ: (k && k.typ) || "", g_bj: (k && k.baujahr) || "", g_fl: (k && k.flaeche) || "", g_we: (k && k.we) || "", g_heiz: k && k.h_art ? k.h_art + (k.h_bj ? " (Baujahr " + k.h_bj + ")" : "") : "",
+    datum: heute(), uhr: "", anlass: "energie", umfang: "aussen", kamera: "", eps: "0,95", t_refl: "", t_a: "", t_i: "20", rf: "", wind: "", himmel: "", nass: "", sonne: "", heiz: "", mp: [], txt: [], typ: (k && k.typ) || "", baujahr: (k && k.baujahr) || "" }),
+  sec: [
+    { k: "titel", t: "Gebäude und Titelbild", foto: 1, sub: "Das erste Foto wird als Titelbild auf das Deckblatt gesetzt – am besten eine Gesamtansicht des Hauses.", f: [
+      F.s("g_typ", "Gebäudetyp", GEB_TYPEN.slice(), { full: 1 }), F.t("g_bj", "Baujahr"), F.n("g_fl", "Wohnfläche", "m²"), F.n("g_we", "Wohneinheiten", ""), F.n("g_gesch", "Vollgeschosse", ""),
+      F.seg("g_keller", "Keller", [["beheizt", "beheizt"], ["unbeheizt", "unbeheizt"], ["kein", "kein Keller"]]),
+      F.s("g_dach", "Dachform", [["Satteldach", "Satteldach"], ["Walmdach", "Walmdach"], ["Pultdach", "Pultdach"], ["Flachdach", "Flachdach"], ["Mansarddach", "Mansarddach"], ["Zeltdach", "Zeltdach"]]),
+      F.seg("g_dg", "Dachgeschoss", [["beheizt", "ausgebaut / beheizt"], ["unbeheizt", "nicht ausgebaut"]]),
+      F.s("g_bauweise", "Bauweise", [["Massiv (Mauerwerk)", "Massiv (Mauerwerk)"], ["Massiv (Beton)", "Massiv (Beton)"], ["Fachwerk", "Fachwerk"], ["Holzständer / Fertighaus", "Holzständer / Fertighaus"], ["Holzmassiv", "Holzmassiv"]]),
+      F.t("g_wand", "Außenwand (Aufbau / Dämmung)", { full: 1, ph: "z. B. 36,5 cm Hochlochziegel, ungedämmt" }), F.t("g_fenster", "Fenster", { full: 1, ph: "z. B. Kunststoff, 2-fach-Isolierverglasung, Baujahr 1995" }),
+      F.t("g_daemm", "Dach / oberste Geschossdecke", { full: 1, ph: "z. B. 10 cm Zwischensparrendämmung" }), F.t("g_heiz", "Heizung", { full: 1, ph: "z. B. Gas-Brennwert, Baujahr 2008" }),
+      F.a("g_san", "Bisherige Sanierungen", { para: 1 })] },
+    { k: "auftrag", t: "Auftrag und Gerät", f: [F.d("datum", "Datum der Aufnahme"), F.t("uhr", "Uhrzeit", { ph: "z. B. 06:30" }),
+      F.s("anlass", "Anlass", [["energie", "Energetische Bestandsaufnahme"], ["isfp", "Grundlage Sanierungsfahrplan (iSFP)"], ["qs", "Qualitätskontrolle nach Sanierung"], ["schaden", "Schadensanalyse (Feuchte / Schimmel)"], ["kauf", "Kaufberatung"]], { full: 1 }),
+      F.seg("umfang", "Aufnahmen", [["aussen", "außen"], ["innen", "innen"], ["beide", "außen + innen"]]),
+      F.combo("kamera", "Wärmebildkamera", TH_KAMERAS), F.t("kam_info", "Auflösung / Kalibrierung", { ph: "z. B. 320 × 240 px, kalibriert 03/2026" })] },
+    { k: "bed", t: "Messbedingungen", sub: "Nach DIN EN 13187: mind. 10 K, besser 15 K Temperaturdifferenz, bedeckt, trocken, windarm, keine Sonne in den letzten 12 h.", f: [
+      F.n("t_a", "Außentemperatur", "°C"), F.n("t_i", "Innentemperatur", "°C"), F.n("rf", "Relative Luftfeuchte", "%"), F.n("eps", "Emissionsgrad ε", ""), F.n("t_refl", "Reflektierte Temperatur", "°C"),
+      F.seg("wind", "Wind", [["still", "windstill"], ["leicht", "leicht"], ["stark", "stärker"]]), F.seg("himmel", "Himmel", [["bedeckt", "bedeckt"], ["teils", "teils bewölkt"], ["klar", "klar"]]),
+      F.seg("nass", "Oberflächen", [["trocken", "trocken"], ["feucht", "feucht / Tau"], ["regen", "Regen"]]), F.seg("sonne", "Sonne letzte 12 h", [["keine", "keine"], ["wenig", "wenig"], ["direkt", "direkt"]]),
+      F.seg("heiz", "Beheizt seit mind. 24 h", [["ja", "ja"], ["nein", "nein"]]),
+      { ty: "dyn", full: 1, render: d => thBedKarte(d), pdf: () => [] }] },
+    { k: "mp", t: "Messpunkte und Wärmebilder", sub: "Je Messpunkt Wärmebild und Realbild aufnehmen, Temperaturen und Befund eintragen.", f: [{ ty: "thermo_mp", k: "mp", full: 1 }] },
+    { k: "text", t: "Bewertung und Empfehlungen", sub: "Bausteine antippen. Mit dem Knopf darunter wird daraus ein ausführlicher, zusammenhängender Berichtstext.", f: [{ ty: "texte", typ: "thermo", full: 1 }, { ty: "thermo_ki", k: "ki", full: 1 }, F.a("txt_eigen", "Eigener Text", { para: 1 })] }]
+};
+function thBedKarte(d) {
+  const dt = thDT(d), e = thEinschr(d), gut = dt != null && !e.length;
+  if (dt == null) return h("div", { class: "info" }, "Außen- und Innentemperatur eintragen – die App prüft dann die Messbedingungen.");
+  return h("div", { class: "th-bed " + (gut ? "gut" : "warn") }, h("b", null, "ΔT = " + nf(dt, 1) + " K"),
+    h("span", null, gut ? "Messbedingungen nach DIN EN 13187 gut geeignet." : "Eingeschränkt: " + e.join(", ") + "."));
+}
+
+/* ---------- Messpunkte ---------- */
+function thMpEditor(f, d, ch) {
+  const box = h("div", { class: "fld full th-mp" }), mp = d.mp ||= [];
+  const neu = () => ({ id: uid(), bt: "", ort: "", seite: d.umfang === "innen" ? "innen" : "aussen", tmin: "", tmax: "", bew: "", bef: [], notiz: "", ir: [], real: [] });
+  const draw = () => {
+    rc(box, mp.length ? null : h("p", { class: "mut", style: "margin:0 0 8px" }, "Noch keine Messpunkte. Für jeden auffälligen Bereich einen Messpunkt anlegen."),
+      mp.map((p, i) => { const bew = TH_BEW.find(b => b[0] === p.bew), fr = thFRsi(d, p);
+        const inp = (k, ph, w) => h("input", { class: "inp", value: p[k] || "", placeholder: ph, inputmode: w ? "decimal" : null, oninput: e => { p[k] = e.target.value; ch(f); if (k === "tmin") draw(); } });
+        return h("div", { class: "th-p", style: bew ? "--c:" + bew[2] : null },
+          h("div", { class: "th-ph" }, h("span", { class: "th-nr" }, String(i + 1)),
+            (() => { const s = h("select", { class: "inp", "aria-label": "Bauteil Messpunkt " + (i + 1), onchange: e => { p.bt = e.target.value; ch(f); } }, h("option", { value: "" }, "– Bauteil wählen –"), TH_BAUTEILE.map(([v, t]) => h("option", { value: v }, t))); s.value = p.bt || ""; return s; })(),
+            h("button", { type: "button", class: "th-del", "aria-label": "Messpunkt löschen", onclick: () => ask("Messpunkt löschen?", "Messpunkt " + (i + 1) + " mit Fotos wird entfernt.", "Löschen", () => { mp.splice(i, 1); ch(f); draw(); }, true) }, ic("x"))),
+          h("div", { class: "th-g" },
+            h("label", null, h("span", { class: "lb" }, "Ort / Raum"), inp("ort", "z. B. Wohnzimmer EG, Fassade Garten")),
+            h("label", null, h("span", { class: "lb" }, "Aufnahme"), h("div", { class: "seg" }, [["aussen", "außen"], ["innen", "innen"]].map(([v, t]) => h("button", { type: "button", class: p.seite === v ? "on" : "", onclick: () => { p.seite = v; ch(f); draw(); } }, t)))),
+            h("label", null, h("span", { class: "lb" }, "Temperatur min."), h("div", { class: "nw" }, inp("tmin", "°C", 1), h("span", { class: "u" }, "°C"))),
+            h("label", null, h("span", { class: "lb" }, "Temperatur max."), h("div", { class: "nw" }, inp("tmax", "°C", 1), h("span", { class: "u" }, "°C")))),
+          fr != null ? h("div", { class: "th-fr " + (fr < .7 ? "warn" : "gut") }, "Temperaturfaktor fRsi = " + nf(fr, 2) + (fr < .7 ? " – unter 0,70: Schimmelgefahr nach DIN 4108-2" : " – Mindestwert 0,70 eingehalten")) : null,
+          h("span", { class: "lb" }, "Bewertung"),
+          h("div", { class: "th-bew" }, TH_BEW.map(([v, t, c]) => h("button", { type: "button", class: p.bew === v ? "on" : "", style: "--c:" + c, onclick: () => { p.bew = p.bew === v ? "" : v; ch(f); draw(); } }, t))),
+          h("span", { class: "lb" }, "Befund"),
+          h("div", { class: "th-bef" }, TH_BEF.map(([v, t]) => h("button", { type: "button", class: (p.bef || []).includes(v) ? "on" : "", onclick: () => { const a = p.bef ||= [], j = a.indexOf(v); j < 0 ? a.push(v) : a.splice(j, 1); ch(f); draw(); } }, t))),
+          h("label", null, h("span", { class: "lb" }, "Notiz"), h("textarea", { class: "inp", rows: 2, placeholder: "Was ist zu sehen? z. B. warme Linie entlang der Deckenkante", oninput: e => { p.notiz = e.target.value; ch(f); } }, p.notiz || "")),
+          h("div", { class: "th-fotos" },
+            h("div", null, h("span", { class: "lb" }, "Wärmebild"), photoStrip(null, null, () => ch(f), p.ir ||= [])),
+            h("div", null, h("span", { class: "lb" }, "Realbild"), photoStrip(null, null, () => ch(f), p.real ||= [])))); }),
+      h("button", { type: "button", class: "btn sec", style: "width:100%;margin-top:6px", onclick: () => { mp.push(neu()); ch(f); draw(); setTimeout(() => { const l = box.querySelectorAll(".th-p"); l.length && l[l.length - 1].scrollIntoView({ behavior: "smooth", block: "center" }); }, 50); } }, ic("plus"), "Messpunkt hinzufügen"));
+  };
+  draw(); return box;
+}
+
+/* ---------- Claude-Text ---------- */
+const thBtName = v => (TH_BAUTEILE.find(b => b[0] === v) || [, "Messpunkt"])[1];
+function thPunkteText(d) { return (d.mp || []).map((p, i) => ({ nr: i + 1, bauteil: thBtName(p.bt), ort: p.ort || "", aufnahme: p.seite === "innen" ? "innen" : "außen",
+  tmin: thNum(p.tmin), tmax: thNum(p.tmax), bewertung: (TH_BEW.find(b => b[0] === p.bew) || [, "nicht bewertet"])[1], befund: (p.bef || []).map(b => (TH_BEF.find(x => x[0] === b) || [, b])[1]),
+  fRsi: thFRsi(d, p) != null ? +thFRsi(d, p).toFixed(2) : null, notiz: p.notiz || "" })); }
+function thPrompt(d, k) {
+  const gr = g => (d.txt || []).filter(s => s.startsWith(g + ":")).map(s => fillText(TEXTE[g][+s.split(":")[1]], d));
+  return `Du schreibst als erfahrener Energieberater (Energieeffizienz-Experte) einen Thermografie-Bericht für einen Privatkunden in Deutschland. Der Kunde bezahlt für den Bericht – schreibe fachlich korrekt, ausführlich, gut verständlich und wertschätzend, in der Sie-Form, ohne Übertreibungen und ohne Angaben zu erfinden.
+Gebäude: ${JSON.stringify({ typ: gebName(d.g_typ), baujahr: d.g_bj, wohnflaeche: d.g_fl, bauweise: d.g_bauweise, keller: d.g_keller, dach: d.g_dach, aussenwand: d.g_wand, fenster: d.g_fenster, dach_daemmung: d.g_daemm, heizung: d.g_heiz, sanierungen: d.g_san })}.
+Anlass: ${({ energie: "Energetische Bestandsaufnahme", isfp: "Grundlage für einen Sanierungsfahrplan", qs: "Qualitätskontrolle nach Sanierung", schaden: "Schadensanalyse Feuchte/Schimmel", kauf: "Kaufberatung" })[d.anlass] || "Energetische Untersuchung"}.
+Messbedingungen: Datum ${datDE(d.datum)}${d.uhr ? ", " + d.uhr + " Uhr" : ""}, außen ${thNum(d.t_a) ?? "?"} °C, innen ${thNum(d.t_i) ?? "?"} °C, ΔT ${thDT(d) != null ? nf(thDT(d), 0) : "?"} K, Wind ${d.wind || "?"}, Himmel ${d.himmel || "?"}, Oberflächen ${d.nass || "?"}, Sonne 12 h ${d.sonne || "?"}, beheizt ${d.heiz || "?"}. Einschränkungen: ${thEinschr(d).join(", ") || "keine"}.
+Messpunkte (JSON): ${JSON.stringify(thPunkteText(d))}
+Vom Berater ausgewählte Aussagen – Allgemein: ${JSON.stringify(gr("th_allg"))}; Befunde: ${JSON.stringify(gr("th_bef"))}; Empfehlungen: ${JSON.stringify(gr("th_empf"))}.
+${d.txt_eigen ? "Eigene Notiz des Beraters: " + JSON.stringify(d.txt_eigen) : ""}
+Schreibe daraus vier Teile als Fließtext (Absätze mit Leerzeile getrennt, keine Aufzählungszeichen, keine Überschriften im Text):
+1. "zusammenfassung": 3–4 Absätze – Anlass, Messbedingungen und Eignung, wichtigste Ergebnisse auf einen Blick.
+2. "befunde": 5–8 Absätze – die Befunde je Bauteil erläutern (Bezug auf Messpunkt-Nummern), Ursache und Auswirkung (Wärmeverlust, Behaglichkeit, Schimmelrisiko; fRsi < 0,70 = Schimmelgefahr nach DIN 4108-2).
+3. "empfehlungen": 4–6 Absätze – die Empfehlungen nach Priorität (zuerst dringend, dann sinnvoll), mit Nutzen für den Kunden, Hinweis auf Förderung (BEG EM über BAFA, Antrag vor Beginn) und iSFP nur wenn ausgewählt oder passend.
+4. "punkte": für JEDEN Messpunkt ein Objekt {"nr":…,"beschreibung":"2 Absätze: was ist zu sehen, Temperaturen und ihre Bedeutung, typische Ursache bei diesem Bauteil und Baujahr","befund":"1–2 Absätze: die Befunde fachlich erklärt, Folgen für Energie, Behaglichkeit und Bausubstanz; bei Innenaufnahmen fRsi bewerten","einordnung":"2 Absätze: Dringlichkeit entsprechend der Bewertung, konkrete Maßnahme für dieses Bauteil, Nutzen für den Kunden"}.
+Nutze nur die angegebenen Daten. Antworte nur mit JSON: {"zusammenfassung":"…","befunde":"…","empfehlungen":"…","punkte":[{"nr":1,"beschreibung":"…","befund":"…","einordnung":"…"}]}`;
+}
+/** Ohne Claude: Text aus den gewählten Bausteinen und Messpunkten zusammenstellen */
+function thTextLokal(d) {
+  const gr = g => (d.txt || []).filter(s => s.startsWith(g + ":")).map(s => fillText(TEXTE[g][+s.split(":")[1]], d));
+  const P = thPunkteText(d), auff = P.filter(p => ["auffällig", "kritisch"].includes(p.bewertung));
+  const z = [gr("th_allg").join(" ") || fillText(TEXTE.th_allg[0], d),
+    P.length ? "Insgesamt wurden " + P.length + " Messpunkte aufgenommen und bewertet" + (auff.length ? ", davon " + auff.length + " mit deutlichen Auffälligkeiten (Messpunkt " + auff.map(p => p.nr).join(", ") + ")." : ". Wesentliche Auffälligkeiten wurden dabei nicht festgestellt.") : ""].filter(Boolean);
+  const b = [gr("th_bef").join(" "), ...P.filter(p => p.bewertung !== "unauffällig").map(p => "Messpunkt " + p.nr + " (" + p.bauteil + (p.ort ? ", " + p.ort : "") + "): " +
+    [p.befund.length ? p.befund.join(", ") : "", p.tmin != null ? "Oberflächentemperatur " + nf(p.tmin, 1) + (p.tmax != null ? " bis " + nf(p.tmax, 1) : "") + " °C" : "", p.fRsi != null ? "fRsi " + nf(p.fRsi, 2) + (p.fRsi < .7 ? " (Schimmelgefahr)" : "") : "", p.notiz].filter(Boolean).join("; ") + ".")].filter(Boolean);
+  return { zusammenfassung: z.join("\n\n"), befunde: b.join("\n\n"), empfehlungen: gr("th_empf").join("\n\n") };
+}
+/** Texte je Messpunkt: von Claude, sonst aus den Fachtexten der App */
+function thPunkteTexte(d, von) { return (d.mp || []).map((q, i) => { const c = Array.isArray(von) ? von.find(z => +z.nr === i + 1) : null;
+  return { nr: i + 1, beschreibung: (c && c.beschreibung) || thTextBeschreibung(d, q, i), befund: (c && c.befund) || thTextBefund(d, q), einordnung: (c && c.einordnung) || thTextEinordnung(d, q) }; }); }
+/* Claude über den eigenen Server – nur für freigeschaltete Konten (Supabase-Funktion „claude-text“) */
+const TH_KI = { server: null, laeuft: null };
+function thServerPruefen() {
+  if (TH_KI.server !== null || TH_KI.laeuft) return TH_KI.laeuft || Promise.resolve(TH_KI.server);
+  if (!(window.EEB_CLOUD && typeof EEB_CLOUD.fn === "function")) { TH_KI.server = false; return Promise.resolve(false); }
+  TH_KI.laeuft = EEB_CLOUD.fn("claude-text", { aktion: "pruefen" }).then(r => !!(r && r.ok)).catch(() => false).then(v => { TH_KI.server = v; TH_KI.laeuft = null; return v; });
+  return TH_KI.laeuft;
+}
+const thHatClaude = () => !!S.sample || TH_KI.server === true;
+async function thClaudeJson(prompt) {
+  if (S.sample) return await S.sample.json(prompt, { cache: false });
+  if (TH_KI.server) { const r = await EEB_CLOUD.fn("claude-text", { aktion: "text", prompt }); const t = String(r && r.text || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, ""); return JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); }
+  return null;
+}
+function thKiEditor(f, d, ch) {
+  const box = h("div", { class: "fld full th-ki" });
+  const draw = (lade) => {
+    const k = d.ki;
+    rc(box, h("button", { type: "button", class: "btn wide th-kib", disabled: !!lade, onclick: () => los() }, lade ? h("span", { class: "kispin" }) : ic("ki"), lade ? (thHatClaude() ? "Claude schreibt den Bericht …" : "Text wird erstellt …") : k ? "Text neu erstellen" : thHatClaude() ? "Text von Claude erstellen" : "Text aus Bausteinen erstellen"),
+      k ? h("div", null,
+        k.lokal ? h("p", { class: "mut", style: "margin:6px 0" }, "Aus Ihren Bausteinen und Messpunkten zusammengestellt – bitte lesen und bei Bedarf ergänzen. Im PDF steht dieser Text.") : h("p", { class: "mut", style: "margin:6px 0" }, "Von Claude erstellt – bitte lesen und bei Bedarf anpassen. Im PDF steht dieser Text."),
+        [["zusammenfassung", "Zusammenfassung"], ["befunde", "Befunde im Detail"], ["empfehlungen", "Empfehlungen"]].map(([key, t]) => h("label", { class: "th-kit" }, h("span", { class: "lb" }, t),
+          h("textarea", { class: "inp", rows: 7, oninput: e => { k[key] = e.target.value; ch(f); } }, k[key] || ""))),
+        (k.punkte || []).length ? h("div", { class: "th-kip" }, h("span", { class: "lb", style: "margin-top:12px;display:block" }, "Texte je Messpunkt"), k.punkte.map(z => h("details", { class: "th-kid" }, h("summary", null, "Messpunkt " + z.nr + ": " + thBtName(((d.mp || [])[z.nr - 1] || {}).bt)),
+          [["beschreibung", "Beschreibung"], ["befund", "Befund"], ["einordnung", "Einordnung und Empfehlung"]].map(([key, t]) => h("label", { class: "th-kit" }, h("span", { class: "lb" }, t), h("textarea", { class: "inp", rows: 6, oninput: e => { z[key] = e.target.value; ch(f); } }, z[key] || "")))))) : null,
+        h("button", { type: "button", class: "linkbtn", onclick: () => ask("Text verwerfen?", "Im PDF stehen dann wieder die gewählten Bausteine.", "Verwerfen", () => { delete d.ki; ch(f); draw(); }, true) }, "Text verwerfen")) : null);
+  };
+  const los = async () => {
+    if (!(d.txt || []).length && !(d.mp || []).length) { toast("Bitte zuerst Messpunkte anlegen oder Bausteine antippen."); return; }
+    draw(true);
+    try {
+      let r = null, lokal = false;
+      if (thHatClaude()) r = await thClaudeJson(thPrompt(d, null));
+      if (!r || !r.zusammenfassung) { r = thTextLokal(d); lokal = true; }
+      d.ki = { zusammenfassung: String(r.zusammenfassung || ""), befunde: String(r.befunde || ""), empfehlungen: String(r.empfehlungen || ""), punkte: thPunkteTexte(d, r.punkte), lokal, t: Date.now() }; ch(f);
+      toast(lokal ? "Text aus den Bausteinen erstellt." : "Claude hat den Bericht geschrieben.");
+    } catch (e) { console.warn(e); d.ki = Object.assign(thTextLokal(d), { punkte: thPunkteTexte(d, null), lokal: true, t: Date.now() }); ch(f); toast("Claude war nicht erreichbar – Text aus den Bausteinen erstellt."); }
+    draw();
+  };
+  draw(); if (TH_KI.server === null && !S.sample) thServerPruefen().then(v => { if (v && document.body.contains(box)) draw(); }); return box;
+}
+(function () { const of = field; field = function (f, data, ch) { return f.ty === "thermo_mp" ? thMpEditor(f, data, ch) : f.ty === "thermo_ki" ? thKiEditor(f, data, ch) : of(f, data, ch); }; })();
+
+/* ---------- Ausführliche Texte je Messpunkt: Beschreibung, Befund, Einordnung ---------- */
+const TH_BT_INFO = {
+  wand: { was: "die Außenwandfläche", typ: "Außenwände sind mit rund einem Drittel der Hüllfläche oft der größte Einzelposten bei den Wärmeverlusten eines Hauses.", mass: "Die wirksamste Verbesserung ist eine Außendämmung, z. B. als Wärmedämmverbundsystem mit 14–20 cm Dämmstoff. Bei zweischaligem Mauerwerk kann eine Kerndämmung eine günstige Alternative sein. Ist eine Außendämmung nicht möglich (Denkmal, Grenzbebauung), kommt eine fachgerecht geplante Innendämmung in Frage." },
+  fenster: { was: "das Fenster mit seinen Anschlüssen an Laibung, Sturz und Brüstung", typ: "Die Anschlussfuge zwischen Fensterrahmen und Mauerwerk ist eine typische Schwachstelle: Ist sie nur ausgeschäumt und nicht luftdicht abgeklebt, strömt kalte Luft ein, und an den Laibungen sinkt die Oberflächentemperatur.", mass: "Die Anschlüsse sollten nach den Regeln der RAL-Montage überarbeitet werden: innen luftdicht, in der Mitte gedämmt, außen schlagregendicht. Bei älteren Fenstern ist ein Austausch gegen Fenster mit Dreifach-Verglasung und gedämmtem Rahmen sinnvoll – idealerweise zusammen mit einer Fassadendämmung, damit das Fenster in die Dämmebene gesetzt werden kann." },
+  rolllade: { was: "den Rollladenkasten oberhalb des Fensters", typ: "Ältere Rollladenkästen sind meist nur mit einer dünnen Holz- oder Spanplatte zum Raum hin verschlossen, nicht gedämmt und an der Gurtdurchführung undicht. Sie wirken wie ein Loch in der Dämmebene.", mass: "Die Kästen lassen sich mit passgenauen Dämmelementen von innen dämmen; Revisionsdeckel und Gurtdurchführung werden luftdicht abgedichtet, z. B. mit Bürstendichtung oder einem Gurtwickler mit Dichtung. Die Maßnahme ist in wenigen Stunden erledigt und vergleichsweise günstig. Bei einem späteren Fenstertausch kann ein moderner, gedämmter Aufsatz- oder Vorbaukasten eingesetzt werden." },
+  tuer: { was: "die Haustür mit Rahmen und Anschlüssen", typ: "Haustüren älterer Bauart haben oft schwache Dichtungen und einen ungedämmten Türblattkern; auch die Schwelle ist häufig eine Wärmebrücke.", mass: "Kurzfristig helfen das Nachstellen der Beschläge und neue Dichtungen. Langfristig empfehlen wir eine gedämmte Haustür mit umlaufender Dichtung und wärmegedämmter Schwelle." },
+  dach: { was: "den Dachbereich mit Traufe und Ortgang", typ: "Am Übergang von der Außenwand zum Dach treffen mehrere Bauteile aufeinander. Fehlt hier die Dämmung oder ist die luftdichte Ebene unterbrochen, entweicht warme Luft besonders leicht – warme Luft steigt nach oben.", mass: "Wir empfehlen, den Traufbereich lückenlos zu dämmen und die luftdichte Ebene zu schließen. Je nach Nutzung des Dachgeschosses wird entweder das Dach (Zwischen- und Aufsparrendämmung) oder die oberste Geschossdecke gedämmt." },
+  ogd: { was: "die oberste Geschossdecke zum unbeheizten Dachraum", typ: "Über eine ungedämmte oder schwach gedämmte oberste Geschossdecke geht bei vielen Bestandsgebäuden ein großer Teil der Wärme verloren. Nach dem Gebäudeenergiegesetz besteht für zugängliche oberste Geschossdecken unter bestimmten Voraussetzungen sogar eine Dämmpflicht.", mass: "Die Dämmung der obersten Geschossdecke mit 20–30 cm Dämmstoff ist eine der wirtschaftlichsten Maßnahmen überhaupt. Begehbare Dämmplatten erhalten die Nutzbarkeit des Dachbodens." },
+  decke: { was: "den Bereich der Geschossdecke und des Deckenauflagers in der Außenwand", typ: "Bei Massivbauten aus dieser Zeit liegt die Stahlbetondecke direkt auf dem Außenmauerwerk auf. Beton leitet Wärme etwa zehnmal besser als Mauerwerk, sodass entlang der Deckenkante eine linienförmige Wärmebrücke entsteht.", mass: "Eine Außendämmung der Fassade überdeckt die Deckenauflager vollständig und entschärft die Wärmebrücke wirksam. Eine Einzelmaßnahme nur an der Deckenkante ist technisch nicht sinnvoll." },
+  sockel: { was: "den Sockelbereich und das Auflager der Kellerdecke", typ: "Am Sockel trifft die Außenwand auf die Kellerdecke. Ist die Kellerdecke ungedämmt, fließt Wärme aus dem Erdgeschoss in den kalten Keller und über das Mauerwerk nach außen; die Fußböden im Erdgeschoss bleiben kühl.", mass: "Die Kellerdecke lässt sich in der Regel einfach von unten mit Dämmplatten dämmen. Im Zuge einer Fassadendämmung sollte der Sockel mit einer feuchteunempfindlichen Perimeterdämmung bis unter die Kellerdecke geführt werden." },
+  balkon: { was: "die Balkon- bzw. Loggiaplatte mit ihrem Anschluss an die Außenwand", typ: "Auskragende Balkonplatten aus Stahlbeton laufen ohne Unterbrechung von innen nach außen durch und wirken wie eine Kühlrippe – eine der stärksten Wärmebrücken im Bestand.", mass: "Möglich sind das allseitige Einpacken der Platte mit Dämmung oder – bei einer Gesamtsanierung – das Abtrennen und Ersetzen durch einen vorgestellten, thermisch getrennten Balkon." },
+  hkn: { was: "die Heizkörpernische unter dem Fenster", typ: "In Heizkörpernischen ist die Außenwand oft nur halb so dick wie daneben. Gleichzeitig ist es hier durch den Heizkörper besonders warm – ein erheblicher Teil der Heizwärme wird direkt nach außen geleitet.", mass: "Die Nische kann innen mit einer dünnen Hochleistungsdämmung und einer reflektierenden Kaschierung gedämmt werden. Bei einer Fassadendämmung ist die Nische automatisch mit gedämmt." },
+  ecke: { was: "die Raumecke an der Außenwand", typ: "In Außenecken steht einer kleinen warmen Innenfläche eine große kalte Außenfläche gegenüber (geometrische Wärmebrücke). Treffen hier zusätzlich Deckenauflager oder schwach gedämmte Bauteile zusammen, sinkt die Oberflächentemperatur stark ab.", mass: "Dauerhaft hilft nur eine Verbesserung des Wärmeschutzes, am besten durch eine Außendämmung. Bis dahin sind regelmäßiges Stoßlüften, gleichmäßiges Beheizen und freie Wandflächen ohne Möbel davor wichtig, damit die Ecke nicht feucht wird." },
+  leitung: { was: "Rohrleitungen in oder an der Außenwand", typ: "Heizungs- und Warmwasserleitungen, die in Außenwänden oder im unbeheizten Bereich verlaufen, geben ihre Wärme ungenutzt ab.", mass: "Nach dem Gebäudeenergiegesetz sind zugängliche Leitungen im unbeheizten Bereich zu dämmen. In der Außenwand verlaufende Leitungen werden spätestens bei einer Sanierung neu geführt oder gedämmt." },
+  sonst: { was: "den untersuchten Bereich", typ: "", mass: "Die genaue Maßnahme sollte im Rahmen der weiteren Planung festgelegt werden." } };
+const thBtInfo = bt => TH_BT_INFO[/^wand_/.test(bt || "") ? "wand" : bt] || TH_BT_INFO.sonst;
+const TH_BEF_INFO = {
+  wb: "Wärmebrücke: Hier fließt deutlich mehr Wärme nach außen als in der umgebenden Fläche. Wärmebrücken erhöhen nicht nur den Energieverbrauch, sondern senken innen die Oberflächentemperatur – mit der Folge von Zugluftgefühl, kalter Abstrahlung und einem erhöhten Risiko für Tauwasser und Schimmel.",
+  luft: "Luftundichtheit: Das Temperaturbild zeigt die typischen fahnen- oder streifenförmigen Muster einer Luftströmung. Durch die Undichtheit gelangt warme, feuchte Raumluft in das Bauteil bzw. kalte Außenluft in den Raum. Das kostet Heizenergie, verursacht Zugluft und kann im Bauteil zu Feuchteschäden führen.",
+  daemm: "Fehlende oder schadhafte Dämmung: Die Fläche ist im Wärmebild gleichmäßig deutlich wärmer (außen) bzw. kälter (innen) als vergleichbare Bauteile. Das spricht dafür, dass hier keine oder nur eine sehr geringe Dämmung vorhanden ist oder die Dämmung Lücken hat.",
+  feucht: "Feuchte / Tauwasser: Feuchte Bauteile dämmen schlechter und kühlen durch Verdunstung zusätzlich ab. Das zeigt sich als kühle, unscharf begrenzte Bereiche. Die Ursache – Tauwasser, aufsteigende Feuchte oder ein Leck – sollte mit einer Feuchtemessung geklärt werden.",
+  schimmel: "Schimmelgefahr: Die Oberflächentemperatur liegt so niedrig, dass sich an der Oberfläche über längere Zeit eine relative Luftfeuchte von 80 % und mehr einstellen kann. Ab diesem Wert können Schimmelpilze wachsen – auch ohne sichtbares Tauwasser.",
+  leitung: "Leitungsverlauf: Im Wärmebild zeichnen sich Rohrleitungen als warme Linien ab. Das zeigt, dass Wärme aus den Leitungen ungenutzt an die Wand und nach außen abgegeben wird.",
+  ok: "Keine Auffälligkeit: Das Temperaturbild ist gleichmäßig und entspricht dem, was für dieses Bauteil zu erwarten ist." };
+function thTextBeschreibung(d, q, i) {
+  const bi = thBtInfo(q.bt), tmin = thNum(q.tmin), tmax = thNum(q.tmax), ta = thNum(d.t_a), ti = thNum(d.t_i), innen = q.seite === "innen", t = [];
+  t.push(`Messpunkt ${i + 1} zeigt ${bi.was}${q.ort ? " (" + q.ort + ")" : ""}. Die Aufnahme wurde von ${innen ? "innen" : "außen"} erstellt${innen ? ", sodass Schwachstellen als kühlere Bereiche erscheinen" : ", sodass Schwachstellen als wärmere Bereiche erscheinen"}.`);
+  if (tmin != null && tmax != null) t.push(`Im Wärmebild wurden Oberflächentemperaturen zwischen ${nf(tmin, 1)} °C und ${nf(tmax, 1)} °C gemessen; die Spreizung beträgt damit ${nf(tmax - tmin, 1)} K.` +
+    (!innen && ta != null ? ` Die wärmsten Stellen liegen ${nf(tmax - ta, 1)} K über der Außenlufttemperatur von ${nf(ta, 1)} °C – ein deutliches Zeichen dafür, dass hier Wärme aus dem Gebäude nach außen gelangt.` : "") +
+    (innen && ti != null ? ` Die kälteste Stelle liegt ${nf(ti - tmin, 1)} K unter der Raumlufttemperatur von ${nf(ti, 1)} °C.` : ""));
+  if (q.notiz) t.push(q.notiz.trim().replace(/([^.!?])$/, "$1."));
+  if (bi.typ) t.push(bi.typ);
+  return t.join(" ");
+}
+function thTextBefund(d, q) {
+  const fr = thFRsi(d, q), out = (q.bef || []).filter(b => TH_BEF_INFO[b]).map(b => TH_BEF_INFO[b]);
+  if (fr != null) out.push(`Bewertung nach DIN 4108-2: Aus Oberflächen-, Raum- und Außentemperatur ergibt sich ein Temperaturfaktor fRsi von ${nf(fr, 2)}. ${fr < .7 ? "Der Mindestwert von 0,70 wird unterschritten. Bei üblichem Raumklima (20 °C, 50 % relative Luftfeuchte) muss an dieser Stelle mit Schimmelbildung gerechnet werden." : "Der Mindestwert von 0,70 wird eingehalten. Bei üblichem Wohnverhalten ist an dieser Stelle nicht mit Schimmel zu rechnen; bei hoher Raumluftfeuchte sollte die Stelle dennoch beobachtet werden."}`);
+  return out.length ? out.join("\n\n") : "Für diesen Messpunkt wurde kein besonderer Befund festgehalten.";
+}
+function thTextEinordnung(d, q) {
+  const bi = thBtInfo(q.bt), t = [];
+  t.push(q.bew === "krit" ? "Diese Stelle stufen wir als kritisch ein. Neben dem erhöhten Wärmeverlust besteht ein konkretes Risiko für Feuchte- und Schimmelschäden bzw. für Schäden an der Bausubstanz. Wir empfehlen, die Ursache zeitnah zu beheben und die Stelle bis dahin im Blick zu behalten."
+    : q.bew === "auff" ? "Diese Stelle ist deutlich auffällig. Hier geht spürbar mehr Wärme verloren als über die umgebenden Bauteile, und die Behaglichkeit im angrenzenden Raum ist eingeschränkt. Eine akute Gefahr für die Bausubstanz besteht nach dem Wärmebild nicht, die Verbesserung sollte aber bei der nächsten Sanierung fest eingeplant werden."
+    : q.bew === "gering" ? "Die Auffälligkeit ist gering. Sie beeinträchtigt die Bausubstanz derzeit nicht und hat nur einen kleinen Anteil am Gesamtwärmeverlust. Es ist sinnvoll, sie bei ohnehin anstehenden Arbeiten mit zu erledigen."
+    : q.bew === "ok" ? "Dieser Bereich ist thermisch unauffällig. Ein Handlungsbedarf ergibt sich aus der Thermografie nicht." : "Dieser Messpunkt wurde noch nicht abschließend bewertet.");
+  if (q.bew !== "ok") t.push("Unsere Empfehlung: " + bi.mass);
+  if (q.bew === "krit" || q.bew === "auff") t.push("Maßnahmen an der Gebäudehülle werden über die Bundesförderung für effiziente Gebäude (BEG Einzelmaßnahmen) bezuschusst; mit einem individuellen Sanierungsfahrplan erhöht sich die Förderung. Der Antrag muss vor Beginn der Arbeiten gestellt werden.");
+  return t.join("\n\n");
+}
+
+/* ---------- PDF: ausführlicher Bericht (Deckblatt, Inhalt, 11 Kapitel, je Messpunkt eine Seite) ---------- */
+/** Zeile mit farbiger Bewertung (eigene Darstellung, da die Status-Farben des PDF-Moduls nur Ja/Nein kennen) */
+function thStatus(P, label, bew, note) { const b = TH_BEW.find(z => z[0] === bew); thZeile(P, label, b ? b[1] : "nicht bewertet", b ? b[2] : PC.ink3, note); }
+function thZeile(P, label, t, c, note) { const doc = P.doc, M = P.M, CW = P.W - 2 * M;
+  P.fl && P.fl(); P.font("normal", 9.2, PC.ink); const l = P.split(label, CW - 36); P.font("normal", 8.3, PC.ink2); const nl = note ? P.split(note, CW - 36) : []; const hh = l.length * 4.3 + nl.length * 3.8 + 3.5; P.need(hh + 2);
+  P.font("normal", 9.2, PC.ink); P.T(l, M, P.y + 3.6); if (nl.length) { P.font("normal", 8.3, PC.ink2); P.T(nl, M, P.y + 3.6 + l.length * 4.3); }
+  P.font("bold", 7.6, "#ffffff"); const w = (doc.getTextWidth ? doc.getTextWidth(t) : t.length * 1.6) + 6;
+  doc.setFillColor(c); doc.roundedRect(P.W - M - w, P.y, w, 5.4, 2.6, 2.6, "F"); P.T(t, P.W - M - w / 2, P.y + 3.8, { align: "center" });
+  doc.setDrawColor(PC.line); doc.setLineWidth(.2); doc.line(M, P.y + hh, P.W - M, P.y + hh); P.y += hh + 2; }
+const TH_EMPF_PRIO = [2, 1, 1, 2, 2, 2, 1, 2, 1, 1, 3, 3];   // 1 = kurzfristig, 2 = im Zuge der Sanierung, 3 = Planung / Förderung
+const TH_EMPF_KURZ = ["Außenwand dämmen (Wärmedämmverbundsystem)", "Rollladenkästen dämmen und luftdicht verschließen", "Fensteranschlüsse nach RAL-Montage überarbeiten", "Fenster erneuern (Dreifach-Verglasung)", "Dach bzw. oberste Geschossdecke dämmen", "Kellerdecke von unten dämmen", "Luftdichtheitsmessung (Blower-Door-Test)", "Heizkörpernischen dämmen", "Feuchte messen, Ursache klären, richtig lüften", "Heizungsleitungen dämmen", "Individueller Sanierungsfahrplan (iSFP)", "BEG-Förderung vor Beginn beantragen"];
+const TH_PRIO = { 1: ["kurzfristig", "#C0392B"], 2: ["mittelfristig", "#D98A0B"], 3: ["begleitend", "#178038"] };
+const TH_GLOSSAR = [
+  ["Wärmebrücke", "Örtlich begrenzte Stelle der Gebäudehülle, an der mehr Wärme nach außen fließt als in der umgebenden Fläche – z. B. Deckenauflager, Balkonplatten oder Fensteranschlüsse. Innen sind diese Stellen kälter, außen wärmer."],
+  ["U-Wert", "Wärmedurchgangskoeffizient in W/(m²K). Er gibt an, wie viel Wärme pro Quadratmeter und Grad Temperaturunterschied durch ein Bauteil fließt. Je kleiner, desto besser gedämmt."],
+  ["Temperaturfaktor fRsi", "Verhältnis (Oberflächentemperatur innen − Außentemperatur) / (Innentemperatur − Außentemperatur). Nach DIN 4108-2 soll er mindestens 0,70 betragen, damit kein Schimmel entsteht."],
+  ["Taupunkt", "Temperatur, bei der Luftfeuchte zu Wasser kondensiert. Bei 20 °C und 50 % relativer Luftfeuchte liegt er bei etwa 9,3 °C. Kältere Oberflächen werden feucht."],
+  ["Emissionsgrad ε", "Maß dafür, wie viel Wärmestrahlung eine Oberfläche abgibt (0 bis 1). Putz, Ziegel und Holz liegen bei etwa 0,9; blanke Metalle deutlich darunter – sie spiegeln die Umgebung."],
+  ["Reflektierte Temperatur", "Temperatur der Umgebung, die sich in der Oberfläche spiegelt (z. B. Himmel, Nachbarhaus). Sie wird bei der Messung berücksichtigt."],
+  ["Luftdichtheit", "Dichtheit der Gebäudehülle gegen ungewollten Luftaustausch. Undichtheiten führen zu Zugluft, Wärmeverlust und Bauschäden. Messung mit dem Blower-Door-Test (DIN EN ISO 9972)."],
+  ["Konvektion", "Wärmetransport durch strömende Luft. Im Wärmebild zeigt sie sich als fahnenartige Temperaturmuster an Fugen."],
+  ["Transmissionswärmeverlust", "Wärme, die durch die Bauteile (Wand, Dach, Fenster, Boden) nach außen geleitet wird."],
+  ["iSFP", "Individueller Sanierungsfahrplan: Ein vom Energieberater erstellter, geförderter Plan, der die Sanierung in sinnvolle Schritte gliedert und einen zusätzlichen Förderbonus ermöglicht."],
+  ["BEG EM", "Bundesförderung für effiziente Gebäude – Einzelmaßnahmen. Zuschüsse für Dämmung, Fenster, Türen und Anlagentechnik (BAFA) sowie für die Heizung (KfW)."]];
+async function pdfThermo(k, x, zeigen) {
+  toast("Thermografie-Bericht wird erstellt …");
+  const d = x.d, T = TYPEN.thermo, P = pdfStart("Thermografie-Bericht", "", { brief: 1 }); if (!P) return;
+  const doc = P.doc, M = P.M, CW = P.W - 2 * M, p = S.profil;
+  const mp = d.mp || [], dt = thDT(d), e = thEinschr(d), auff = mp.filter(q => q.bew === "auff" || q.bew === "krit"), krit = mp.filter(q => q.bew === "krit");
+  const gr = g => (d.txt || []).filter(s => s.startsWith(g + ":")).map(s => fillText(TEXTE[g][+s.split(":")[1]], d));
+  const absatz = t => String(t || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean).forEach(s => { P.para(s); P.y += 2.2; });
+  const sub = t => { P.need(14); P.y += 3; P.font("bold", 11, PC.dg); P.T(t, M, P.y); P.y += 6; };
+  const toc = [];
+  const kap = t => { doc.addPage(); P.head(); P.sect(t); toc.push([P.n, t, doc.getNumberOfPages()]); };
+  const box = (titel, text, farbe = PC.g) => { P.font("normal", 9, PC.ink); const l = P.split(text, CW - 12); const hh = 10 + l.length * 4.3; P.need(hh + 4);
+    doc.setFillColor(PC.mint); doc.roundedRect(M, P.y, CW, hh, 2, 2, "F"); doc.setFillColor(farbe); doc.rect(M, P.y + 2.5, 1.2, hh - 5, "F");
+    P.font("bold", 9.5, farbe); P.T(titel, M + 6, P.y + 6); P.font("normal", 9, PC.ink); P.T(l, M + 6, P.y + 11); P.y += hh + 5; };
+  const adr = objAdr(k), anrede = (k.anrede && k.anrede !== "Firma" ? k.anrede + " " : "") + kName(k);
+  const titelFoto = ((x.fotos || {}).titel || [])[0] || mp.map(q => (q.real || [])[0]).find(Boolean) || null;
+
+  /* ===== Deckblatt ===== */
+  P.y = 40; P.font("bold", 8, PC.g); P.T("THERMOGRAFIE-BERICHT", M, P.y, { charSpace: .8 }); P.y += 11;
+  P.font("bold", 26, PC.dg); P.T("Wärmebild-Analyse", M, P.y); P.y += 9; P.font("normal", 13, PC.ink2); P.T("der Gebäudehülle nach DIN EN 13187", M, P.y); P.y += 9;
+  { const ih = 105, y0 = P.y; let ok = false;
+    if (titelFoto) { const im = await toImgData(src(titelFoto), 1800); if (im) { const pr = doc.getImageProperties(im); let w = CW, hgt = CW * pr.height / pr.width; if (hgt > ih) { hgt = ih; w = ih * pr.width / pr.height; }
+      doc.setFillColor(PC.mint); doc.roundedRect(M, y0, CW, ih, 3, 3, "F"); doc.addImage(im, im.startsWith("data:image/png") ? "PNG" : "JPEG", M + (CW - w) / 2, y0 + (ih - hgt) / 2, w, hgt); ok = true; } }
+    if (!ok) { const st = ["#1b1464", "#4b0082", "#9b1d63", "#d7301f", "#f16913", "#fdae2b", "#fff3a0"]; st.forEach((c, i) => { doc.setFillColor(c); doc.rect(M + i * CW / st.length, y0, CW / st.length + .3, ih, "F"); });
+      P.font("bold", 16, "#ffffff"); P.T("Wärmebild-Analyse", M + CW / 2, y0 + ih / 2, { align: "center" }); }
+    P.y = y0 + ih + 10; }
+  const kachel = [["Objekt", adr || "–"], ["Auftraggeber", anrede], ["Aufnahme", datDE(d.datum) + (d.uhr ? ", " + d.uhr + " Uhr" : "")], ["Gebäude", [gebName(d.g_typ), d.g_bj && "Bj. " + d.g_bj].filter(Boolean).join(", ") || "–"]];
+  { const gap = 4, w = (CW - gap) / 2; kachel.forEach(([l, v], i) => { const xx = M + (i % 2) * (w + gap), yy = P.y + Math.floor(i / 2) * 20; doc.setFillColor(PC.mint); doc.roundedRect(xx, yy, w, 17, 2, 2, "F"); doc.setFillColor(PC.g); doc.rect(xx, yy + 2.5, .9, 12, "F");
+    P.font("bold", 6.6, PC.ink3); P.T(l.toUpperCase(), xx + 4, yy + 5.5, { charSpace: .3 }); P.font("bold", 10, PC.ink); P.T(P.split(v, w - 8).slice(0, 2), xx + 4, yy + 10.5); }); P.y += 44; }
+  P.font("normal", 9, PC.ink2); P.T(P.split("Erstellt von " + [p.name, p.firma].filter(Boolean).join(", ") + (p.eeeNr ? " · Energieeffizienz-Experte (dena-Liste) Nr. " + p.eeeNr : "") + (S.profil.ort ? " · " + S.profil.ort : "") + ", " + datDE(heute()), CW), M, P.y);
+
+  /* ===== Inhalt + Vorwort (Seite 2) ===== */
+  doc.addPage(); P.head(); const tocSeite = doc.getNumberOfPages(), tocY = P.y; P.y += 20 + (12 + mp.length) * 5.6;   // Platz für das Inhaltsverzeichnis
+  P.sect("Vorwort"); toc.push([P.n, "Vorwort", tocSeite]);
+  P.para(k.anrede === "Frau" ? "Sehr geehrte Frau " + (k.nachname || kName(k)) + "," : k.anrede === "Herr" ? "Sehr geehrter Herr " + (k.nachname || kName(k)) + "," : k.anrede === "Familie" ? "Sehr geehrte Familie " + (k.nachname || kName(k)) + "," : "Sehr geehrte Damen und Herren,"); P.y += 2;
+  absatz(`vielen Dank für Ihr Vertrauen und Ihren Auftrag. Mit diesem Bericht erhalten Sie die Ergebnisse der Wärmebild-Untersuchung Ihres Gebäudes${adr ? " (" + adr + ")" : ""}. ${({ energie: "Ziel war eine energetische Bestandsaufnahme der Gebäudehülle: Wo geht Wärme verloren, und wo lohnt sich eine Verbesserung am meisten?", isfp: "Die Aufnahmen dienen als Grundlage für Ihren individuellen Sanierungsfahrplan und zeigen, wo die Gebäudehülle Schwachstellen hat.", qs: "Ziel war die Qualitätskontrolle der ausgeführten Sanierungsarbeiten: Sind Dämmung und Anschlüsse fachgerecht und lückenlos ausgeführt?", schaden: "Anlass waren Hinweise auf Feuchte oder Schimmel. Ziel war es, kalte Oberflächen und mögliche Ursachen sichtbar zu machen.", kauf: "Die Untersuchung soll Ihnen vor dem Kauf einen ehrlichen Eindruck vom energetischen Zustand des Gebäudes geben." })[d.anlass] || ""}`);
+  absatz("Der Bericht ist so aufgebaut, dass Sie ihn auch ohne Vorkenntnisse lesen können: Zuerst erklären wir kurz, wie die Thermografie funktioniert und unter welchen Bedingungen gemessen wurde. Danach finden Sie jeden Messpunkt mit Wärmebild, Foto und Bewertung, die Befunde im Zusammenhang und unsere Empfehlungen nach Dringlichkeit. Hinweise zur Förderung, Tipps zum Heizen und Lüften sowie ein Glossar runden den Bericht ab.");
+  absatz("Bei Fragen zum Bericht oder zur Umsetzung der Maßnahmen sind wir gern für Sie da.");
+  P.y += 2; P.font("normal", 9.5, PC.ink); P.T(["Mit freundlichen Grüßen", "", p.name || "", p.firma || ""].filter((v, i) => i < 2 || v), M, P.y);
+
+  /* ===== 1 Gebäude ===== */
+  kap("Das Gebäude im Überblick");
+  absatz(`Die folgenden Eckdaten beschreiben das untersuchte Gebäude. Sie helfen, die Wärmebilder richtig einzuordnen: Baujahr, Bauweise und bisherige Sanierungen bestimmen maßgeblich, welche Schwachstellen typisch sind.`);
+  P.table([["Gebäudetyp", gebName(d.g_typ) || "–"], ["Baujahr", d.g_bj || "–"], ["Wohnfläche", thNum(d.g_fl) != null ? nf(thNum(d.g_fl), 0) + " m²" : "–"], ["Wohneinheiten", d.g_we || "–"], ["Vollgeschosse", d.g_gesch || "–"],
+    ["Keller", { beheizt: "beheizt", unbeheizt: "unbeheizt", kein: "kein Keller" }[d.g_keller] || "–"], ["Dach", [d.g_dach, { beheizt: "Dachgeschoss ausgebaut / beheizt", unbeheizt: "Dachgeschoss nicht ausgebaut" }[d.g_dg]].filter(Boolean).join(", ") || "–"],
+    ["Bauweise", d.g_bauweise || "–"], ["Außenwand", d.g_wand || "–"], ["Fenster", d.g_fenster || "–"], ["Dach / oberste Decke", d.g_daemm || "–"], ["Heizung", d.g_heiz || "–"]]);
+  if (d.g_san) { sub("Bisherige Sanierungen"); absatz(d.g_san); }
+  const bj = parseInt(d.g_bj, 10);
+  sub("Typische Schwachstellen dieser Baualtersklasse");
+  absatz(!bj ? "Mit Angabe des Baujahrs ordnen wir das Gebäude hier einer Baualtersklasse zu." : bj < 1919 ? "Gebäude aus der Zeit vor 1919 haben meist massive, aber ungedämmte Außenwände, Holzbalkendecken und einfach verglaste oder später getauschte Fenster. Typisch sind Wärmeverluste über Fensteranschlüsse, Dach und Kellerdecke sowie Undichtheiten an Holzbauteilen." : bj < 1949 ? "Gebäude der Zwischenkriegszeit sind oft mit einschaligem Mauerwerk ohne Dämmung errichtet. Wärmebrücken an Deckenauflagern, Fensterstürzen und ungedämmte Dächer sind typisch." : bj < 1978 ? "Gebäude der Nachkriegs- und Wirtschaftswunderzeit wurden vor der ersten Wärmeschutzverordnung (1977) gebaut. Typisch sind dünne, ungedämmte Außenwände, durchlaufende Betondecken und Balkonplatten, ungedämmte Rollladenkästen und Heizkörpernischen." : bj < 1995 ? "Gebäude dieser Baualtersklasse haben bereits einen Mindestwärmeschutz, der aus heutiger Sicht aber gering ist. Häufige Schwachstellen sind Rollladenkästen, Fensteranschlüsse, Deckenauflager und die oberste Geschossdecke." : bj < 2009 ? "Gebäude dieser Zeit sind in der Regel gedämmt. Auffälligkeiten zeigen sich vor allem an Anschlüssen, Durchdringungen und in der Luftdichtheit, z. B. an Dachflächenfenstern und Steckdosen in Außenwänden." : "Neuere Gebäude haben einen guten Wärmeschutz. Die Thermografie dient hier vor allem der Qualitätskontrolle von Anschlüssen und der Luftdichtheit.");
+  if (((x.fotos || {}).titel || []).length > 1) { sub("Ansichten"); await P.imgs(x.fotos.titel.slice(1, 5).map(src)); }
+
+  /* ===== 2 Grundlagen ===== */
+  kap("So funktioniert die Thermografie");
+  absatz("Jeder Körper sendet Wärmestrahlung aus – je wärmer er ist, desto mehr. Diese Infrarotstrahlung ist für das menschliche Auge unsichtbar. Eine Wärmebildkamera macht sie sichtbar und ordnet jedem Bildpunkt eine Oberflächentemperatur zu. Das Ergebnis ist ein Falschfarbenbild, das Temperaturunterschiede auf einen Blick zeigt.");
+  sub("Die Farbskala");
+  { const st = ["#1b1464", "#4b0082", "#9b1d63", "#d7301f", "#f16913", "#fdae2b", "#fff3a0"], w = CW / st.length; P.need(22); st.forEach((c, i) => { doc.setFillColor(c); doc.rect(M + i * w, P.y, w + .3, 9, "F"); });
+    P.font("bold", 8.5, PC.ink2); P.T("kalt", M, P.y + 14); P.T("warm", M + CW, P.y + 14, { align: "right" }); P.y += 20; }
+  absatz("Dunkle, blaue und violette Bereiche sind kühler, rote, gelbe und weiße Bereiche wärmer. Wichtig: Die Farben sind relativ – sie zeigen die Unterschiede innerhalb eines Bildes, nicht absolute Werte. Deshalb steht neben jedem Wärmebild der gemessene Temperaturbereich.");
+  sub("Aufnahmen von außen und von innen");
+  absatz("Von außen betrachtet zeigt sich Wärmeverlust als warme Stelle: Wo mehr Wärme durch das Bauteil fließt, ist die Außenoberfläche wärmer als die Umgebung. Typisch sind warme Deckenkanten, Rollladenkästen, Fensterlaibungen oder Heizkörpernischen.");
+  absatz("Von innen betrachtet zeigt sich dieselbe Schwachstelle als kalte Stelle. Innenaufnahmen sind besonders aussagekräftig für das Schimmelrisiko: Unterschreitet die Oberflächentemperatur einen bestimmten Wert, kann sich Feuchtigkeit niederschlagen. Kalte Luftströmungen an Fugen weisen auf Undichtheiten hin.");
+  sub("Was beeinflusst die Messung?");
+  P.table([["Putz, Mauerwerk, Beton", "ε ≈ 0,93 – gut messbar"], ["Holz, Anstriche", "ε ≈ 0,90 – gut messbar"], ["Glas", "ε ≈ 0,90 – spiegelt Umgebung, nur bedingt aussagekräftig"], ["Blanke Metalle (Alu, Zink)", "ε 0,05–0,3 – spiegeln stark, Temperatur nicht direkt ablesbar"], ["Himmel / Umgebung", "wird als reflektierte Temperatur berücksichtigt"]]);
+  absatz("Neben dem Emissionsgrad spielen Wetter, Sonneneinstrahlung, Wind, Feuchte und der Blickwinkel eine Rolle. Deshalb wird nach DIN EN 13187 nur unter geeigneten Bedingungen gemessen – meist früh morgens in der Heizperiode.");
+
+  /* ===== 3 Messbedingungen ===== */
+  kap("Messbedingungen und Messtechnik");
+  absatz("Für eine aussagekräftige Gebäudethermografie muss ein ausreichender Wärmestrom durch die Bauteile vorhanden sein. Die Norm DIN EN 13187 empfiehlt eine Temperaturdifferenz zwischen innen und außen von mindestens 10 K, besser 15 K, über mehrere Stunden. Zudem sollen die Oberflächen trocken sein, der Himmel bedeckt und die Fassade in den Stunden davor nicht von der Sonne beschienen.");
+  P.table([["Datum / Uhrzeit", datDE(d.datum) + (d.uhr ? ", " + d.uhr + " Uhr" : "")], ["Außentemperatur", thC(thNum(d.t_a))], ["Innentemperatur", thC(thNum(d.t_i))], ["Temperaturdifferenz", dt != null ? nf(dt, 1) + " K" : "–", "b"],
+    ["Relative Luftfeuchte", thNum(d.rf) != null ? nf(thNum(d.rf), 0) + " %" : "–"], ["Wind", { still: "windstill", leicht: "leichter Wind", stark: "stärkerer Wind" }[d.wind] || "–"], ["Himmel", { bedeckt: "bedeckt", teils: "teils bewölkt", klar: "klar" }[d.himmel] || "–"],
+    ["Oberflächen", { trocken: "trocken", feucht: "feucht / Tau", regen: "Regen" }[d.nass] || "–"], ["Sonne letzte 12 h", { keine: "keine", wenig: "wenig", direkt: "direkte Einstrahlung" }[d.sonne] || "–"], ["Beheizt seit mind. 24 h", { ja: "ja", nein: "nein" }[d.heiz] || "–"]]);
+  box(e.length || dt == null ? "Bewertung der Messbedingungen: eingeschränkt" : "Bewertung der Messbedingungen: gut geeignet", dt == null ? "Die Messbedingungen wurden nicht vollständig erfasst." : !e.length ? "Die Messbedingungen erfüllten die Anforderungen der DIN EN 13187. Die Wärmebilder sind damit gut aussagekräftig und die Befunde belastbar." : "Folgende Bedingungen waren nicht optimal: " + e.join(", ") + ". Die Ergebnisse sind deshalb vor allem qualitativ zu bewerten; kleinere Auffälligkeiten können überdeckt sein.", e.length || dt == null ? PC.amber : PC.g);
+  sub("Eingesetzte Messtechnik");
+  P.table([["Wärmebildkamera", d.kamera || "–"], ["Auflösung / Kalibrierung", d.kam_info || "–"], ["Emissionsgrad", thNum(d.eps) != null ? "ε = " + nf(thNum(d.eps), 2) : "–"], ["Reflektierte Temperatur", thC(thNum(d.t_refl))], ["Aufnahmen", { aussen: "außen", innen: "innen", beide: "außen und innen" }[d.umfang] || "–"]]);
+
+  /* ===== 4 Ergebnis ===== */
+  kap("Ergebnis auf einen Blick");
+  P.hero(mp.length ? auff.length + " von " + mp.length : "–", "Messpunkte mit Auffälligkeiten", mp.length ? (krit.length ? krit.length + " kritische Stelle" + (krit.length > 1 ? "n" : "") + " mit Handlungsbedarf. " : "Keine kritischen Stellen. ") + (dt != null ? "Messung bei ΔT " + nf(dt, 0) + " K." : "") : "Keine Messpunkte erfasst.");
+  if (mp.length) { sub("Übersicht der Messpunkte"); for (const [i, q] of mp.entries()) thStatus(P, (i + 1) + ". " + thBtName(q.bt) + (q.ort ? " – " + q.ort : ""), q.bew, (q.bef || []).map(b => (TH_BEF.find(z => z[0] === b) || [, b])[1]).join(", ")); }
+  sub("Zusammenfassung");
+  if (d.ki && d.ki.zusammenfassung) absatz(d.ki.zusammenfassung); else absatz(thTextLokal(d).zusammenfassung);
+
+  /* ===== 5 Messpunkte: je eine Seite ===== */
+  if (mp.length) for (const [i, q] of mp.entries()) {
+    kap("Messpunkt " + (i + 1) + ": " + thBtName(q.bt) + (q.ort ? " – " + q.ort : ""));
+    const fr = thFRsi(d, q), bef = (q.bef || []).map(b => (TH_BEF.find(z => z[0] === b) || [, b])[1]), bw = TH_BEW.find(b => b[0] === q.bew);
+    thStatus(P, "Bewertung dieses Messpunkts", q.bew, "");
+    P.table([["Aufnahme", q.seite === "innen" ? "von innen" : "von außen"], ["Temperatur min. / max.", [thC(thNum(q.tmin)), thC(thNum(q.tmax))].join(" / ")], ...(fr != null ? [["Temperaturfaktor fRsi", nf(fr, 2) + (fr < .7 ? " – unter 0,70: Schimmelgefahr" : " – Mindestwert 0,70 eingehalten"), "b"]] : []), ["Befund", bef.join(", ") || "–"]]);
+    const ir = (q.ir || [])[0], re = (q.real || [])[0];
+    for (const [bild, cap, mx] of [[ir, "Wärmebild", re ? 72 : 95], [re, "Realbild", 52]]) { if (!bild) continue; const im = await toImgData(src(bild), 1600); if (!im) continue; const pr = doc.getImageProperties(im); let w = CW, hh = CW * pr.height / pr.width; if (hh > mx) { hh = mx; w = hh * pr.width / pr.height; }
+      P.need(hh + 10); doc.setFillColor("#F3F6F3"); doc.roundedRect(M, P.y, CW, hh + 2, 2, 2, "F"); doc.addImage(im, im.startsWith("data:image/png") ? "PNG" : "JPEG", M + (CW - w) / 2, P.y + 1, w, hh); P.font("bold", 7.5, PC.ink3); P.T(cap + " Messpunkt " + (i + 1), M, P.y + hh + 6); P.y += hh + 10; }
+    const weitere = [...(q.ir || []).slice(1), ...(q.real || []).slice(1)]; if (weitere.length) await P.imgs(weitere.slice(0, 4).map(src));
+    const kp = d.ki && Array.isArray(d.ki.punkte) ? d.ki.punkte.find(z => +z.nr === i + 1) : null;
+    sub("Beschreibung"); absatz((kp && kp.beschreibung) || thTextBeschreibung(d, q, i));
+    sub("Befund"); absatz((kp && kp.befund) || thTextBefund(d, q));
+    sub("Einordnung und Empfehlung"); absatz((kp && kp.einordnung) || thTextEinordnung(d, q));
+  }
+
+  /* ===== 6 Befunde ===== */
+  kap("Befunde im Detail");
+  if (d.ki && d.ki.befunde) absatz(d.ki.befunde); else absatz(thTextLokal(d).befunde || "Es wurden keine Befunde ausgewählt.");
+
+  /* ===== 7 Empfehlungen ===== */
+  kap("Empfehlungen");
+  if (d.ki && d.ki.empfehlungen) absatz(d.ki.empfehlungen); else absatz(gr("th_empf").join("\n\n") || "Es wurden keine Empfehlungen ausgewählt.");
+  if (d.txt_eigen) absatz(d.txt_eigen);
+  const em = (d.txt || []).filter(s => s.startsWith("th_empf:")).map(s => +s.split(":")[1]);
+  if (em.length) { sub("Maßnahmen nach Dringlichkeit"); em.sort((a, b) => TH_EMPF_PRIO[a] - TH_EMPF_PRIO[b]).forEach(i => { const pr = TH_PRIO[TH_EMPF_PRIO[i]] || TH_PRIO[2]; thZeile(P, TH_EMPF_KURZ[i] || "", pr[0], pr[1], ""); });
+    P.para("Kurzfristig: zeitnah angehen (Schäden, Schimmel, Undichtheiten). Mittelfristig: im Zuge der nächsten Sanierung einplanen. Begleitend: Planung und Förderung.", 8.5, PC.ink2); }
+
+  /* ===== 8 Förderung ===== */
+  kap("Förderung und nächste Schritte");
+  absatz("Für viele der empfohlenen Maßnahmen gibt es staatliche Zuschüsse oder Steuervorteile. Die wichtigsten Programme im Überblick (Stand: " + (typeof STAND !== "undefined" ? STAND : datDE(heute())) + " – die genauen Konditionen prüfen wir vor jedem Antrag):");
+  P.table([["BEG Einzelmaßnahmen (BAFA)", "Zuschuss für Dämmung von Wand, Dach und Kellerdecke, Fenster, Türen und Lüftung"], ["iSFP-Bonus", "zusätzlicher Bonus auf Maßnahmen an der Gebäudehülle, wenn sie im Sanierungsfahrplan stehen"], ["KfW-Heizungsförderung (458)", "Zuschuss für den Heizungstausch, z. B. Wärmepumpe – Grundförderung 30 %, plus Boni"], ["Steuerermäßigung § 35c EStG", "alternativ: 20 % der Kosten über drei Jahre von der Steuer absetzbar"], ["Energieberatung (EBW)", "Zuschuss zum individuellen Sanierungsfahrplan"]]);
+  box("Wichtig", "Förderanträge müssen vor Beginn der Arbeiten gestellt werden. Bereits ein unterschriebener Auftrag ohne auflösende oder aufschiebende Bedingung kann die Förderung kosten.", PC.red);
+  sub("So geht es weiter");
+  ["Bericht in Ruhe lesen – wir besprechen ihn gern persönlich mit Ihnen.", "Maßnahmen festlegen und in eine sinnvolle Reihenfolge bringen, am besten mit einem individuellen Sanierungsfahrplan (iSFP).", "Angebote von Fachbetrieben einholen – wir prüfen sie auf Förderfähigkeit.", "Förderantrag stellen (übernehmen wir für Sie) und erst nach Antragstellung beauftragen.", "Ausführung begleiten und nach der Sanierung mit einer Kontroll-Thermografie überprüfen."].forEach((t, i) => { P.para((i + 1) + ".  " + t); P.y += 1.5; });
+
+  /* ===== 9 Tipps ===== */
+  kap("Tipps: Richtig heizen und lüften");
+  absatz("Bis zur Umsetzung der Maßnahmen können Sie mit einfachen Mitteln Energie sparen und Feuchte- und Schimmelschäden vorbeugen – besonders an den im Bericht genannten kühlen Stellen.");
+  [["Stoßlüften statt Kipplüften", "Drei- bis viermal täglich für 5–10 Minuten die Fenster ganz öffnen, am besten mit Durchzug. Gekippte Fenster kühlen die Laibungen aus und verschwenden Energie."], ["Gleichmäßig heizen", "Auch selten genutzte Räume nicht unter 16 °C auskühlen lassen. Kalte Wände ziehen Feuchtigkeit an."], ["Möbel von Außenwänden abrücken", "Schränke mit 5–10 cm Abstand zur Außenwand aufstellen, damit warme Luft die Wand erreicht."], ["Luftfeuchte im Blick behalten", "Ideal sind 40–60 % relative Luftfeuchte. Ein einfaches Hygrometer kostet wenige Euro."], ["Feuchte direkt ablüften", "Nach dem Duschen, Kochen und Wäschetrocknen sofort lüften und Türen zu anderen Räumen schließen."], ["Heizkörper freihalten", "Verkleidungen, Vorhänge und Möbel vor Heizkörpern behindern die Wärmeabgabe."], ["Rollläden nachts schließen", "Geschlossene Rollläden reduzieren die Wärmeverluste über die Fenster spürbar."]].forEach(([t, x2]) => box(t, x2));
+
+  /* ===== 10 Glossar ===== */
+  kap("Glossar");
+  for (const [t, x2] of TH_GLOSSAR) { P.need(16); P.font("bold", 9.8, PC.dg); P.T(t, M, P.y); P.y += 4.6; P.para(x2, 9, PC.ink2); P.y += 2.5; }
+
+  /* ===== 11 Grundlagen + Unterschrift ===== */
+  kap("Grundlagen, Hinweise und Unterschrift");
+  P.notes(["Die Untersuchung erfolgte in Anlehnung an DIN EN 13187 (Qualitative Thermografie an Gebäudehüllen). Die Bewertung der Oberflächentemperaturen innen orientiert sich am Temperaturfaktor fRsi ≥ 0,70 nach DIN 4108-2.",
+    "Die Thermografie ist ein qualitatives Verfahren. Die angezeigten Temperaturen hängen von Emissionsgrad, Reflexionen, Wetter und Blickwinkel ab und sind keine exakten Messwerte der Bauteiltemperatur.",
+    "Verdeckte Mängel, die sich nicht in der Oberflächentemperatur zeigen, können mit der Thermografie nicht erkannt werden. Zur Absicherung können Bauteilöffnungen, Feuchtemessungen oder eine Luftdichtheitsmessung (Blower-Door-Test) sinnvoll sein.",
+    "Der Bericht gibt den Zustand zum Zeitpunkt der Aufnahme wieder und ist nur zusammen mit den Wärmebildern vollständig. Er ersetzt keine Fachplanung der Sanierungsmaßnahmen.",
+    "Dieser Bericht ist urheberrechtlich geschützt und ausschließlich für den Auftraggeber bestimmt. Eine Weitergabe an Dritte bedarf der Zustimmung des Verfassers."]);
+  P.need(64); P.sect("Unterschrift"); P.sigs(x.sig, T.sigs);
+
+  /* Inhaltsverzeichnis nachtragen */
+  doc.setPage(tocSeite); let ty = tocY; P.font("bold", 7.2, PC.g); P.T("INHALT", M, ty, { charSpace: .6 }); ty += 9;
+  for (const [nr, t, s] of toc) { P.font("bold", 9.5, PC.g); P.T(String(nr).padStart(2, "0"), M, ty); P.font("normal", 9.5, PC.ink); const tt = P.split(t, CW - 30)[0]; P.T(tt, M + 10, ty);
+    const tw = doc.getTextWidth ? doc.getTextWidth(tt) : tt.length * 1.8; try { doc.setDrawColor(PC.line); doc.setLineDashPattern([.4, 1], 0); doc.line(M + 12 + tw, ty - .8, P.W - M - 10, ty - .8); doc.setLineDashPattern([], 0); } catch (e) { } P.font("bold", 9.5, PC.ink2); P.T(String(s), P.W - M, ty, { align: "right" }); ty += 5.6; if (ty > P.H - 30) break; }
+  doc.setPage(doc.getNumberOfPages());
+  const out = P.finish(); if (zeigen === "mail") return out;
+  if (zeigen) { const [b2, t2] = mailTexte(k, x); pdfZeigen(out, fname(k, T.kurz), { to: k && k.email, betreff: b2, text: t2 + "\n" + signatur() }); } else await saveFile(fname(k, T.kurz), out);
+}
+(function () { const pv = pdfVorgang; pdfVorgang = async function (k, x, ...r) { return x && x.typ === "thermo" ? pdfThermo(k, x, ...r) : pv(k, x, ...r); }; })();
+(function () { const mt = mailTexte; mailTexte = function (k, x) { const r = mt(k, x); if (x && x.typ === "thermo" && r && r[1]) { r[0] = "Ihr Thermografie-Bericht" + (objAdr(k) ? " – " + objAdr(k) : ""); r[1] = r[1].replace(/das Protokoll „[^“]*“/, "Ihren Thermografie-Bericht mit allen Wärmebildern, Befunden und unseren Empfehlungen"); } return r; }; })();
+(function () { const s = document.createElement("style"); s.textContent = `
+.th-bed{display:flex;flex-direction:column;gap:2px;border-radius:12px;padding:10px 12px;font-size:13.5px}.th-bed b{font-size:17px}
+.th-bed.gut{background:#e8f6ec;color:#14532d}.th-bed.warn{background:#fff4e0;color:#8a4b00}
+.th-p{border:1px solid var(--line);border-left:5px solid var(--c,var(--line));border-radius:14px;padding:10px 12px 12px;margin-bottom:12px;background:#fff}
+.th-ph{display:flex;align-items:center;gap:8px;margin-bottom:8px}.th-ph select{flex:1;min-width:0;font-weight:600}
+.th-nr{flex:none;width:28px;height:28px;border-radius:50%;background:#B8325A;color:#fff;display:grid;place-items:center;font-weight:800}
+.th-del{flex:none;border:0;background:none;color:var(--ink3);cursor:pointer;padding:6px}
+.th-g{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.th-g label{display:flex;flex-direction:column;min-width:0}.th-g label:first-child{grid-column:1/-1}
+.th-g .nw{display:flex;align-items:center;gap:6px}.th-g .nw .u{color:var(--ink3);font-size:13px}
+.th-p>.lb{display:block;margin-top:10px}
+.th-bew,.th-bef{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.th-bew button{border:2px solid var(--c);color:var(--c);background:#fff;border-radius:16px;padding:5px 12px;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer}.th-bew button.on{background:var(--c);color:#fff}
+.th-bef button{border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:5px 11px;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}.th-bef button.on{background:#B8325A;border-color:#B8325A;color:#fff;font-weight:600}
+.th-p>label{display:flex;flex-direction:column;margin-top:10px}
+.th-fotos{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}@media(min-width:560px){.th-fotos{grid-template-columns:1fr 1fr}}
+.th-fr{margin-top:8px;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:600}.th-fr.gut{background:#e8f6ec;color:#14532d}.th-fr.warn{background:#fde8e8;color:#991b1b}
+.th-kib{background:linear-gradient(135deg,#B8325A,#7c3aed)!important;border:0!important;color:#fff!important}
+.th-kid{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:8px;background:#fff}.th-kid summary{cursor:pointer;font-weight:600}
+.th-kit{display:flex;flex-direction:column;margin-top:10px}.th-kit textarea{line-height:1.45}
+`; document.head.append(s); })();
+/* Auch im Reiter „Rechner“: Kachel Thermografie → Kunde wählen → neuer Bericht */
+function thKundeWaehlen() {
+  const liste = h("div", { class: "th-kl" }), such = h("input", { class: "inp", placeholder: "Kunde suchen …", "aria-label": "Kunde suchen" });
+  const draw = () => { const q = such.value.trim().toLowerCase(), ks = (S.kunden || []).filter(k => !q || (kName(k) + " " + (k.ort || "") + " " + (k.strasse || "")).toLowerCase().includes(q)).slice(0, 60);
+    rc(liste, ks.length ? ks.map(k => h("button", { type: "button", class: "th-kw", onclick: () => { const sc = document.querySelector(".scrim:last-of-type"); if (sc) sc.remove(); const vg = { id: uid(), typ: "thermo", status: "offen", d: TYPEN.thermo.init(k), fotos: {}, sig: {}, created: Date.now() }; go("vorgang", { kid: k.id, v: vg, neu: 1 }); } },
+      h("b", null, kName(k)), h("small", null, [k.strasse, k.ort].filter(Boolean).join(", ")))) : h("p", { class: "mut" }, "Kein Kunde gefunden. Neue Kunden legen Sie unter „Kunden“ an.")); };
+  such.oninput = draw; draw();
+  sheet("Thermografie-Bericht für …", h("div", null, h("p", { class: "sub", style: "margin-top:0" }, "Der Bericht wird in der Kundenakte gespeichert. Bitte Kunden wählen:"), such, liste));
+  setTimeout(() => such.focus(), 80);
+}
+(function () { const vr = vRechner; vRechner = function (v, ...r) { const out = vr(v, ...r); const t = v.querySelector(".tiles");
+  if (t && !t.querySelector(".th-tile")) { const T = TYPEN.thermo; t.append(h("button", { class: "tile th-tile", onclick: thKundeWaehlen }, h("div", { class: "ti", style: "background:" + T.farbe }, ic(T.icon)), h("b", null, "Thermografie-Bericht"), h("span", null, "Wärmebilder, Befunde, PDF-Bericht – je Kunde"))); }
+  return out; }; })();
+(function () { const s = document.createElement("style"); s.textContent = `.th-kl{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:50vh;overflow-y:auto}
+.th-kw{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}.th-kw small{color:var(--ink3)}`; document.head.append(s); })();
 
 </script>
 </body></html>

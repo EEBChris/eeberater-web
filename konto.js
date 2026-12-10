@@ -439,8 +439,23 @@ window.EEB_CLOUD = (function () {
   const paypalEinrichten = () => fn("paypal-abo", { aktion: "einrichten" });
   const smCode = kunde => rpc("sm_code_erstellen", { p_kunde: kunde || "" });   // Freischaltcode für die Sanierungsmappe (Tarif Pro/Büro)
   const config = async () => Object.fromEntries(((await rest("GET", "app_config?select=k,v")) || []).map(x => [x.k, x.v]));
+  /* ---------- Direkter Austausch mit der Sanierungsmappe (010_sm_austausch.sql) ---------- */
+  const SMT = 900000;
+  const smVerbindungen = async () => sess ? (await rest("GET", "sm_verbindung?bereich=eq." + bereich + "&select=kunde_uid,code,email,erstellt")) || [] : [];
+  const smEingang = async () => sess ? (await rest("GET", "sm_post?bereich=eq." + bereich + "&richtung=eq.zum_berater&fertig=eq.true&abgeholt=is.null&select=id,code,kunde_uid,titel,absender,groesse,erstellt&order=erstellt.desc")) || [] : [];
+  async function smPostLaden(id) { const t = (await rest("GET", "sm_post_teil?post_id=eq." + id + "&select=nr,d&order=nr")) || []; return JSON.parse(t.map(x => x.d).join("")); }
+  async function smPostErledigt(id) { try { await rest("DELETE", "sm_post?id=eq." + id); } catch (e) { await rest("PATCH", "sm_post?id=eq." + id, { abgeholt: new Date().toISOString() }, "return=minimal"); } }
+  async function smPostSenden(v, text, titel) {
+    const n = Math.max(1, Math.ceil(text.length / SMT));
+    const r = await rest("POST", "sm_post", [{ code: v.code, kunde_uid: v.kunde_uid, bereich, richtung: "zum_kunde", titel: String(titel || "Datenpaket vom Energieberater").slice(0, 200), absender: (sess && sess.email) || "", groesse: text.length, teile: n }], "return=representation");
+    const id = r && r[0] && r[0].id; if (!id) throw new Error("Das Paket konnte nicht angelegt werden.");
+    try { for (let i = 0; i < n; i++) await rest("POST", "sm_post_teil", [{ post_id: id, nr: i, d: text.slice(i * SMT, (i + 1) * SMT) }], "return=minimal");
+      await rest("PATCH", "sm_post?id=eq." + id, { fertig: true }, "return=minimal"); }
+    catch (e) { try { await rest("DELETE", "sm_post?id=eq." + id); } catch (e2) { } throw e; }
+    return id;
+  }
 
   return { verbinden, karte, abgleichen, status, angemeldet: () => !!sess, uid: () => sess && sess.uid, anmeldeSheet, beitretenSheet, email: () => sess && sess.email,
     abmeldenFragen: () => ask("Abmelden?", status.offen ? "Achtung: " + status.offen + " Änderung(en) sind noch nicht übertragen und gehen beim Abmelden verloren. Bitte erst mit Internet abgleichen." : "Ihre Daten bleiben im Konto. Danach können Sie sich mit einem anderen Konto anmelden.", "Abmelden", () => abmelden(), true),
-    abo, aboCache, betaEinloesen, paypalAktivieren, paypalEinrichten, config, smCode, fn, bereich: () => bereich };
+    abo, aboCache, betaEinloesen, paypalAktivieren, paypalEinrichten, config, smCode, smVerbindungen, smEingang, smPostLaden, smPostErledigt, smPostSenden, fn, bereich: () => bereich };
 })();
