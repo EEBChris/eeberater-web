@@ -1592,6 +1592,7 @@ const TYPEN = {
       F.d("datum", "Datum"), F.t("ort", "Ort / Objekt"), F.t("bauabschnitt", "Bauabschnitt / Stand der Arbeiten", { show: d => d.vorlage === "begehung", full: 1 })] }] },
   foerder: { name: "Förderrechner Wohngebäude", kurz: "Förderung WG", icon: "euro", farbe: "#178038", calc: 1 },
   nwg: { name: "Förderrechner Nichtwohngebäude", kurz: "Förderung NWG", icon: "building", farbe: "#3A6EA5", calc: 1 },
+  isfpcheck: { name: "Förder-Check: Lohnt sich der iSFP?", kurz: "iSFP-Check", icon: "euro", farbe: "#5DBB63", calc: 1 },
   wp: { name: "Wärmepumpen-Check", kurz: "WP-Check", icon: "hp", farbe: "#FAAB1F", calc: 1 },
   wpj: { name: "WP-Förderung: JAZ- und COP-Nachweis", kurz: "WP-JAZ", icon: "hp", farbe: "#E07B00", calc: 1 },
   kosten: { name: "Sanierungskosten", kurz: "Kosten", icon: "layers", farbe: "#8C6D3F", calc: 1 },
@@ -2247,7 +2248,7 @@ function vKunde(v, p) {
   let katF = "";
   const neu = (typ, extra = {}) => { const T = TYPEN[typ]; const vg = { id: uid(), typ, status: "offen", d: T.calc ? CALC[typ].init(k) : T.init(k), fotos: {}, sig: {}, created: Date.now(), ...extra }; go(typ in CALC ? "calc" : "vorgang", { kid: k.id, v: vg, neu: 1 }); };
   const tiles = [["vollmacht", "Auftrag & DSGVO", "interne Vollmacht"], ["isfp", "iSFP-Aufnahme", "Vor-Ort-Termin"], ["ea_b", "Bedarfsausweis", "Datenaufnahme + Hüllflächen"], ["ea_v", "Verbrauchsausweis", "3 Abrechnungsperioden"], ["em", "Abnahme Maßnahme", "BEG EM"], ["heizung", "Heizungsabnahme", "KfW 458 / 522"], ["antrag", "Antrag & Abschluss", "BEG EM / KfW 458"], ["check", "Checkliste", "mit Fotos"],
-    [nwg ? "nwg" : "foerder", "Förderrechner", nwg ? "Nichtwohngebäude" : "Wohngebäude"], ["wp", "Wärmepumpen-Check", "Eignung + Kosten"], ["wpj", "WP-Förderung JAZ", "COP, JAZ, Schall, Zuschuss"], ["uwert", "U-Wert-Rechner", "Schichtaufbau"], ["kosten", "Sanierungskosten", "Richtwerte"], ["lk", "Lüftungskonzept", "DIN 1946-6"], ["wbk", "Wärmebrückenkonzept", "DIN 4108 Bbl. 2"], ["heizlast", "Heizlast", "raumweise, DIN EN 12831"], ["hk", "Heizkörper-Check", "WP-tauglich? Abgleich"], ["thermo", "Thermografie", "Bericht mit Wärmebildern"], ["geg", "Pflichten-Check", "GModG"], ["co2", "CO₂-Kosten", "Vermieter / Mieter"], ["honorar", "Angebot / Rechnung", "Beratungshonorar"]];
+    [nwg ? "nwg" : "foerder", "Förderrechner", nwg ? "Nichtwohngebäude" : "Wohngebäude"], ["isfpcheck", "iSFP-Check", "Lohnt sich der Fahrplan?"], ["wp", "Wärmepumpen-Check", "Eignung + Kosten"], ["wpj", "WP-Förderung JAZ", "COP, JAZ, Schall, Zuschuss"], ["uwert", "U-Wert-Rechner", "Schichtaufbau"], ["kosten", "Sanierungskosten", "Richtwerte"], ["lk", "Lüftungskonzept", "DIN 1946-6"], ["wbk", "Wärmebrückenkonzept", "DIN 4108 Bbl. 2"], ["heizlast", "Heizlast", "raumweise, DIN EN 12831"], ["hk", "Heizkörper-Check", "WP-tauglich? Abgleich"], ["thermo", "Thermografie", "Bericht mit Wärmebildern"], ["geg", "Pflichten-Check", "GModG"], ["co2", "CO₂-Kosten", "Vermieter / Mieter"], ["honorar", "Angebot / Rechnung", "Beratungshonorar"]];
   const drawV = () => {
     const vs = S.vorg.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
     const hatVoll = vs.some(x => x.typ === "vollmacht" && x.sig && x.sig.kunde) || S.dateien.some(d => d.kat === VOLL_KAT);
@@ -2435,9 +2436,9 @@ function itemsView(x, change) {
 /* Rechner */
 function vRechner(v) {
   ap(v, navBar("Rechner"), h("h1", { class: "ltitle" }, "Rechner"), modeBanner(),
-    h("div", { class: "tiles" }, ["foerder", "nwg", "wp", "wpj", "heizlast", "hk", "uwert", "kosten", "lk", "wbk", "geg", "co2", "honorar"].map(t => { const T = TYPEN[t];
+    h("div", { class: "tiles" }, ["foerder", "nwg", "isfpcheck", "wp", "wpj", "heizlast", "hk", "uwert", "kosten", "lk", "wbk", "geg", "co2", "honorar"].map(t => { const T = TYPEN[t];
       return h("button", { class: "tile", onclick: () => go("calc", { v: { id: uid(), typ: t, d: CALC[t].init(null), created: Date.now() }, frei: 1 }) }, h("div", { class: "ti", style: "background:" + T.farbe }, ic(T.icon)), h("b", null, T.name),
-        h("span", null, { foerder: "BAFA + KfW 458, Stand 21.07.2026", nwg: "BAFA EM + KfW 522/422", wp: "Heizlast, JAZ, Kosten", wpj: "VDI 4650, Schall, KfW 458", uwert: "Schichtaufbau, Dämmstärke", kosten: "Richtwerte je Maßnahme", lk: "Pflicht bei Fenstertausch", wbk: "DIN 4108 Beiblatt 2, ΔU_WB", heizlast: "Raumweise nach DIN EN 12831, PDF-Bericht", hk: "Vorlauftemperatur, Volumenströme", geg: "Was gilt nach dem GModG?", co2: "Stufenmodell Vermieter / Mieter", honorar: "Angebot und Rechnung als PDF" }[t])); })),
+        h("span", null, { foerder: "BAFA + KfW 458, Stand 21.07.2026", nwg: "BAFA EM + KfW 522/422", isfpcheck: "Mehrförderung vs. iSFP-Kosten", wp: "Heizlast, JAZ, Kosten", wpj: "VDI 4650, Schall, KfW 458", uwert: "Schichtaufbau, Dämmstärke", kosten: "Richtwerte je Maßnahme", lk: "Pflicht bei Fenstertausch", wbk: "DIN 4108 Beiblatt 2, ΔU_WB", heizlast: "Raumweise nach DIN EN 12831, PDF-Bericht", hk: "Vorlauftemperatur, Volumenströme", geg: "Was gilt nach dem GModG?", co2: "Stufenmodell Vermieter / Mieter", honorar: "Angebot und Rechnung als PDF" }[t])); })),
     h("p", { class: "stand" }, "Fördersätze: " + STAND));
 }
 function vCalc(v, p) {
@@ -2467,7 +2468,7 @@ function vCalc(v, p) {
   upd();
 }
 function resultCard(r, typ) {
-  const c = h("section", { class: "card res", "aria-live": "polite" }, h("div", { class: "big" }, h("b", null, r.big), h("span", null, ["wp", "wpj", "uwert", "lk", "wbk", "geg", "co2", "hk"].includes(typ) ? "" : typ === "heizlast" ? "Heizlast" : typ === "honorar" ? "brutto" : typ === "kosten" ? "geschätzt" : "Zuschuss")), h("div", { class: "mut" }, r.sub));
+  const c = h("section", { class: "card res", "aria-live": "polite" }, h("div", { class: "big" }, h("b", null, r.big), h("span", null, ["wp", "wpj", "uwert", "lk", "wbk", "geg", "co2", "hk", "isfpcheck"].includes(typ) ? "" : typ === "heizlast" ? "Heizlast" : typ === "honorar" ? "brutto" : typ === "kosten" ? "geschätzt" : "Zuschuss")), h("div", { class: "mut" }, r.sub));
   if (r.ampel) c.append(h("div", { class: "ampel " + r.ampel[0] }, h("i"), r.ampel[1]));
   if (r.chk && r.chk.length) c.append(h("div", { class: "chk" }, r.chk.map(([l, s, n]) => h("div", { class: "chki " + s }, h("i", null, s === "g" ? "✓" : s === "r" ? "✕" : "?"), h("span", null, h("b", null, l), h("small", null, n))))));
   if (r.charts) for (const ch of r.charts) c.append(chartEl(ch));
@@ -3261,6 +3262,25 @@ async function exportHausakte(k) {
 const PLAN_HEIZ = [["keine", "Kein Heizungstausch geplant"], ["wp", "Wärmepumpe"], ["bio", "Biomasse (Pellets, Holz)"], ["netz", "Fernwärme / Wärmenetz"], ["hybrid", "Hybrid: Wärmepumpe + Gas/Öl"], ["gas", "Gasheizung"], ["oel", "Ölheizung"], ["lpg", "Flüssiggasheizung"], ["strom", "Stromdirektheizung (z. B. Infrarot)"]];
 const geoFossil = p => ["gas", "oel", "lpg", "hybrid"].includes(p);
 function heizAusText(s) { s = String(s || "").toLowerCase(); return /wärmepumpe/.test(s) ? "wp" : /pellet|holz|biomasse/.test(s) ? "bio" : /fern|netz/.test(s) ? "netz" : /öl/.test(s) ? "oel" : /flüssig/.test(s) ? "lpg" : /gas/.test(s) ? "gas" : /nachtspeicher|strom/.test(s) ? "strom" : ""; }
+/* Förder-Check iSFP */
+function isfpCheck(d, scale) {
+  const n = Math.max(1, Math.round(num(d.we)) || 1), m = Math.min(Math.max(1, Math.round(num(d.wes)) || n), n);
+  const a = Math.min(n - 1, 5), b = Math.max(n - 6, 0);
+  const H0 = (30000 + 15000 * a + 8000 * b) / n * m, H1 = (60000 + 30000 * a + 15000 * b) / n * m, FPC = n < 3 ? 5000 : Math.min(2000 * m, 20000);
+  const sc = scale == null ? 1 : scale, D = num(d.daem) * sc, S = num(d.sonst) * sc, K = D + S;
+  const fp = d.fp !== "" && d.fp != null ? num(d.fp) : Math.max(750, Math.round((num(d.daem) + num(d.sonst)) * .05 / 10) * 10);
+  const isfp = d.isfp !== "" && d.isfp != null ? num(d.isfp) : (n >= 3 ? 2695 : 1995);
+  const isfpz = d.isfpz !== "" && d.isfpz != null ? num(d.isfpz) : Math.min(Math.round(isfp * .5), n >= 3 ? 850 : 650);
+  const f0 = Math.min(K, H0), f1 = Math.min(K, H1), b15o = f0 * .15, b15m = Math.min(f1, H0) * .15, b20 = Math.max(f1 - H0, 0) * .2;
+  const wpbZ = d.wpb === "ja" ? Math.min(D, H1) * .05 : 0, fpZ = Math.min(fp, FPC) * .5;
+  const zO = b15o + fpZ, zM = b15m + b20 + wpbZ + fpZ + isfpz, kO = K + fp - zO, kM = K + fp + isfp - zM;
+  return { n, m, H0, H1, K, fp, isfp, isfpz, f0, f1, b15o, b15m, b20, wpbZ, fpZ, zO, zM, kO, kM, gain: kO - kM };
+}
+function isfpCheckSchwelle(d) {
+  const K = num(d.daem) + num(d.sonst); if (!K) return 0; const H1 = isfpCheck(d).H1;
+  const ok = x => isfpCheck(d, x / K).gain >= 0; if (!ok(H1)) return -1; let lo = 0, hi = H1;
+  for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; } return Math.ceil(hi / 5 - 1e-3) * 5;
+}
 const CALC2 = {
   geg: {
     init: k => { const i = k ? (letzteIsfp(k.id) || {}) : {}; const dz = String(i.dach_zust || "");
@@ -3293,6 +3313,29 @@ const CALC2 = {
       if (d.verkauf === "ja") add("Energieausweis", "bei Verkauf und Neuvermietung vorlegen – ab 01.01.2027 neue Berechnungsgrundlagen");
       const notes = ["Stand: Gebäudemodernisierungsgesetz (GModG), in Kraft seit 29.07.2026; weitere Änderungen ab 01.01.2027. Punkte mit „prüfen“ bitte am Gesetzestext kontrollieren.", "Keine Rechtsberatung – Einordnung durch den Energieeffizienz-Experten."];
       return { big: pf ? pf + (pf === 1 ? " Pflicht" : " Pflichten") : "Keine Pflichten", sub: hw ? hw + " Hinweis(e) zur Prüfung" : "Keine weiteren Hinweise", ampel: pf ? ["r", "Es bestehen gesetzliche Anforderungen"] : hw ? ["y", "Hinweise prüfen"] : ["g", "Keine akuten Pflichten erkannt"], rows, notes, sum: pf };
+    } },
+  isfpcheck: {
+    init: k => { const we = String(Math.max(1, Math.round(num(k && k.we)) || 1)); return { we, wes: we, wpb: "nein", daem: "30000", sonst: "0", fp: "", isfp: "", isfpz: "" }; },
+    sec: [{ k: "ic1", t: "Gebäude", f: [F.n("we", "Wohneinheiten im Gebäude", "WE"), F.n("wes", "davon saniert", "WE"),
+        F.seg("wpb", "WPB-Bonus auf Dämmung (angekündigt ab 04.01.2027, nur mit iSFP)", [["nein", "ohne"], ["ja", "mit"]])] },
+      { k: "ic2", t: "Maßnahmen (Kosten brutto)", f: [F.n("daem", "Gebäudehülle: Dach, Außenwand, Keller, Bodenplatte", "€"), F.n("sonst", "Fenster, Türen, Anlagentechnik, Heizungsoptimierung", "€")] },
+      { k: "ic3", t: "Energieberatung (brutto, leer = Richtwert)", f: [F.n("fp", "Fachplanung und Baubegleitung", "€", { ph: d => "Richtwert " + eur(isfpCheck(d).fp) }),
+        F.n("isfp", "Honorar Sanierungsfahrplan (iSFP)", "€", { ph: d => "Richtwert " + eur(isfpCheck(d).isfp) }),
+        F.n("isfpz", "BAFA-Zuschuss zum iSFP", "€", { ph: d => "Richtwert " + eur(isfpCheck(d).isfpz) })] }],
+    calc(d) {
+      const r = isfpCheck(d);
+      if (!r.K) return { big: "–", sub: "Kosten der Maßnahmen eingeben", rows: [], notes: [] };
+      const gut = r.gain >= 0, th = r.gain >= 0 ? 0 : isfpCheckSchwelle(d);
+      return { big: (gut ? "+ " : "− ") + eur(Math.abs(r.gain)), sub: "Vorteil durch den iSFP nach Abzug seiner Kosten · Eigenanteil mit iSFP " + eur(r.kM) + " (ohne " + eur(r.kO) + ")",
+        ampel: gut ? ["g", "Der Sanierungsfahrplan rechnet sich schon über die Förderung"] : th > 0 ? ["y", "Rechnet sich ab ca. " + eur(th) + " Investition (" + eur(th - r.K) + " mehr)"] : ["r", "Rechnet sich bei diesen Werten nicht über die Förderung – Nutzen über mehrere Jahre/Maßnahmen prüfen"],
+        charts: [{ t: "Zuschüsse ohne iSFP: " + eur(r.zO), stack: [["Grundförderung 15 %", r.b15o, "g"], ["Fachplanung/Baubegleitung 50 %", r.fpZ, "a"]].filter(x => x[1] > 0) },
+          { t: "Zuschüsse mit iSFP: " + eur(r.zM), stack: [["Grundförderung 15 %", r.b15m, "g"], ["iSFP-Bonus 20 %", r.b20, "l"], ["WPB-Bonus", r.wpbZ, "n"], ["Fachplanung/Baubegleitung 50 %", r.fpZ, "a"], ["BAFA-Zuschuss iSFP", r.isfpz, ""]].filter(x => x[1] > 0) }],
+        rows: [["", "ohne iSFP / mit iSFP", "s"], ["Förder-Obergrenze", eur(r.H0) + " / " + eur(r.H1)], ["Förderfähige Kosten", eur(r.f0) + " / " + eur(r.f1)],
+          ["Zuschuss Maßnahme", eur(r.b15o) + " / " + eur(r.b15m + r.b20)], ["WPB-Bonus Dämmung", r.wpbZ ? "– / " + eur(r.wpbZ) : "–"], ["Zuschuss Fachplanung und Baubegleitung", eur(r.fpZ) + " / " + eur(r.fpZ)],
+          ["BAFA-Zuschuss iSFP", "– / " + eur(r.isfpz)], ["Zuschüsse gesamt", eur(r.zO) + " / " + eur(r.zM), "b"], ["Investition Maßnahmen", eur(r.K)], ["Honorar Fachplanung / iSFP", eur(r.fp) + " / " + eur(r.isfp)],
+          ["Eigenanteil", eur(r.kO) + " / " + eur(r.kM), "b"]],
+        notes: ["Grundförderung 15 %; mit iSFP 20 % nur auf den Anteil oberhalb der Obergrenze ohne iSFP (BEG EM ab 21.07.2026).", "Obergrenzen je Kalenderjahr: 1. WE 30.000 / 60.000 €, 2.–6. WE je 15.000 / 30.000 €, ab 7. WE je 8.000 / 15.000 € – anteilig nach sanierten WE.",
+          "Fachplanung und Baubegleitung 50 %, förderfähig bis 5.000 € (EFH/ZFH) bzw. 2.000 € je sanierter WE, max. 20.000 €.", "WPB-Bonus +5 % auf förderfähige Dämmkosten (Dämmung wird zuerst angerechnet), nur mit iSFP.", "Nicht berücksichtigt: Steuerbonus § 35c EStG, KfW 458, Kredite. Unverbindliche Orientierung."], sum: r.gain };
     } },
   co2: {
     init: k => ({ art: k && k.typ === "NWG" ? "nwg" : "wg", fl: k && (k.flaeche || k.ngf) || "", traeger: "gas", verbrauch: "", emiss: "", preis: "55", kosten: "" }),
