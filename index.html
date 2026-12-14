@@ -2447,8 +2447,11 @@ function vCalc(v, p) {
   const x = S.edit[v0.id] ||= clone(v0), T = TYPEN[x.typ], C = CALC[x.typ];
   const resBox = h("div");
   const save = debounce(() => { if (k) Store.saveVorgang(k.id, x); }, 800);
-  const upd = () => { const r = C.calc(x.d); x.res = r.big !== "–" ? r.big : ""; rc(resBox, resultCard(r, x.typ)); };
-  const change = () => { upd(); save(); };
+  const gate = x.typ === "isfpcheck"; let shown = !gate || S.calcShown === x.id;
+  const upd = () => { const r = C.calc(x.d); x.res = r.big !== "–" ? r.big : "";
+    if (gate && !shown) { rc(resBox, h("section", { class: "card res" }, h("div", { class: "mut" }, r.big === "–" ? "Daten eingeben und auf „Berechnen“ tippen." : "Eingaben geändert – auf „Berechnen“ tippen für das Ergebnis."))); return; }
+    rc(resBox, resultCard(r, x.typ)); };
+  const change = () => { if (gate) { shown = false; S.calcShown = 0; } upd(); save(); };
   upd.pre = true;
   if (k && p.neu) { const r0 = C.calc(x.d); x.res = r0.big !== "–" ? r0.big : ""; Store.saveVorgang(k.id, x); p.neu = 0; p.v = null; p.id = x.id; }
   if (x.typ === "kosten" && k && geo(k)) { const n = mengenAusMassen(x.d, k, true); if (n) { change(); } }
@@ -2464,7 +2467,12 @@ function vCalc(v, p) {
   if (k && !(x.typ === "honorar" && x.beleg && (x.beleg.fest || x.beleg.status !== "entwurf"))) acts.push(h("button", { class: "btn red", onclick: () => ask("Berechnung löschen?", "Die Berechnung wird beim Kunden entfernt.", "Löschen", async () => { await Store.delVorgang(k.id, x); back(); }, true) }, ic("trash"), "Löschen"));
   ap(v, navBar(T.name), h("div", { class: "hero" }, h("div", { class: "tile ti", style: `background:${T.farbe};width:52px;height:52px;border-radius:14px;display:grid;place-items:center;color:#fff;padding:0;min-height:0;border:0` }, ic(T.icon)),
     h("div", { class: "ht" }, h("h2", null, T.name), h("p", null, k ? kName(k) + " · wird automatisch gespeichert" : "Freie Berechnung – kann einem Kunden zugeordnet werden"))),
-    resBox, form, h("div", { class: "btnrow", style: "margin-top:4px" }, acts));
+    gate ? h("div", { class: "btnrow", style: "margin:0 0 12px" },
+      h("button", { class: "btn", onclick: () => { const r = C.calc(x.d); if (r.big === "–") { toast("Bitte die Kosten der Maßnahmen eingeben"); return; } shown = true; S.calcShown = x.id; upd(); resBox.scrollIntoView({ behavior: "smooth", block: "start" }); } }, ic("check"), "Berechnen"),
+      h("button", { class: "btn sec", onclick: () => { Object.assign(x.d, { we: "", wes: "", wpb: "nein", daem: "", sonst: "", fp: "", isfp: "", isfpz: "" }); shown = false; S.calcShown = 0; save(); render(); toast("Alle Eingaben gelöscht"); } }, ic("trash"), "Eingaben löschen")) : null,
+    resBox, form, gate ? h("div", { class: "btnrow", style: "margin-top:4px" },
+      h("button", { class: "btn", onclick: () => { const r = C.calc(x.d); if (r.big === "–") { toast("Bitte die Kosten der Maßnahmen eingeben"); return; } shown = true; S.calcShown = x.id; upd(); resBox.scrollIntoView({ behavior: "smooth", block: "start" }); } }, ic("check"), "Berechnen")) : null,
+    h("div", { class: "btnrow", style: "margin-top:4px" }, acts));
   upd();
 }
 function resultCard(r, typ) {
